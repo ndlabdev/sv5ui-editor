@@ -6,6 +6,7 @@ import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/d
 import type { SlashCommand } from './editor.types.js'
 import { httpUrlSchema, youtubeUrlSchema, type UrlSchema } from './editor.schemas.js'
 import SlashPopup from './SlashPopup.svelte'
+import { getEditorHost } from './editor.host.js'
 
 export interface UrlPromptOptions {
     title: string
@@ -110,10 +111,15 @@ export function buildDefaultSlashCommands(ctx: SlashCommandsContext = {}): Slash
         commands.push({
             id: 'image',
             label: 'Image',
-            description: 'Insert an image from URL',
+            description: 'Insert an image',
             icon: 'lucide:image',
             keywords: ['image', 'picture', 'photo'],
             run: async ({ editor }) => {
+                const host = getEditorHost(editor)
+                if (host) {
+                    host.openImage()
+                    return
+                }
                 const url = await promptUrl({
                     title: 'Image URL',
                     placeholder: 'https://example.com/image.png',
@@ -146,6 +152,11 @@ export function buildDefaultSlashCommands(ctx: SlashCommandsContext = {}): Slash
             icon: 'lucide:youtube',
             keywords: ['youtube', 'video', 'embed'],
             run: async ({ editor }) => {
+                const host = getEditorHost(editor)
+                if (host) {
+                    host.openYoutube()
+                    return
+                }
                 const url = await promptUrl({
                     title: 'Embed YouTube video',
                     description: 'Paste the share link or full URL.',

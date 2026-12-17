@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
+import { page } from 'vitest/browser'
+import { createRawSnippet, getAllContexts, mount, unmount } from 'svelte'
+import { FormField } from 'sv5ui'
 import Editor from './Editor.svelte'
+import { buildDefaultSlashCommands } from './editor.slash.svelte.js'
 import type { EditorApi } from './editor.types.js'
 
 describe('Editor', () => {
@@ -164,14 +168,14 @@ describe('Editor', () => {
         it('marks content as readonly via aria when readonly={true}', async () => {
             const { container } = render(Editor, { readonly: true })
             await vi.waitFor(() => {
-                expect(getContent(container)?.getAttribute('aria-readonly')).toBe('true')
+                expect(getProseMirror(container)?.getAttribute('aria-readonly')).toBe('true')
             })
         })
 
         it('marks content as disabled via aria when disabled={true}', async () => {
             const { container } = render(Editor, { disabled: true })
             await vi.waitFor(() => {
-                expect(getContent(container)?.getAttribute('aria-disabled')).toBe('true')
+                expect(getProseMirror(container)?.getAttribute('aria-disabled')).toBe('true')
             })
             expect(getRoot(container).getAttribute('data-disabled')).toBe('true')
         })
@@ -337,6 +341,59 @@ describe('Editor', () => {
                 expect(getProseMirror(container)?.textContent).toContain('Programmatic content')
             })
         })
+
+        it('api.setValue keeps the bound value in step without firing onValueChange', async () => {
+            let api: EditorApi | undefined
+            let bound: unknown = '<p>Before</p>'
+            const onValueChange = vi.fn()
+            render(Editor, {
+                get value() {
+                    return bound as string
+                },
+                set value(v: string) {
+                    bound = v
+                },
+                onValueChange,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
+            api?.setValue('<p>After</p>')
+            await vi.waitFor(() => expect(bound).toBe('<p>After</p>'))
+            expect(onValueChange).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['link', { image: false }],
+            ['image', { image: true }],
+            ['youtube', { youtube: true }]
+        ] as const)(
+            'api.run(%s) opens the Editor dialog instead of a native prompt',
+            async (action, props) => {
+                const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null)
+                let api: EditorApi | undefined
+                render(Editor, {
+                    ...props,
+                    get api() {
+                        return api
+                    },
+                    set api(v: EditorApi | undefined) {
+                        api = v
+                    }
+                })
+                await vi.waitFor(() => expect(api?.editor).not.toBeNull())
+                api?.run(action)
+                await vi.waitFor(() =>
+                    expect(document.querySelector('[role="dialog"] input')).not.toBeNull()
+                )
+                expect(prompt).not.toHaveBeenCalled()
+                prompt.mockRestore()
+            }
+        )
 
         it('api.clear empties the editor', async () => {
             let api: EditorApi | undefined
@@ -654,6 +711,254 @@ describe('Editor', () => {
         })
     })
 
+    describe('extended slash commands', () => {
+        const mountWith = (props: Record<string, unknown>) => {
+            let api: EditorApi | undefined
+            render(Editor, {
+                ...props,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            return () => api
+        }
+
+        it('opens the Editor dialog for a spread YouTube command', async () => {
+            const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null)
+            const commands = buildDefaultSlashCommands({ youtube: true })
+            const api = mountWith({ slash: true, youtube: true, slashCommands: commands })
+            await vi.waitFor(() => expect(api()?.editor).not.toBeNull())
+            commands.find((c) => c.id === 'youtube')!.run({ editor: api()!.editor! })
+            await vi.waitFor(() =>
+                expect(document.querySelector('[role="dialog"] input')).not.toBeNull()
+            )
+            expect(prompt).not.toHaveBeenCalled()
+            prompt.mockRestore()
+        })
+
+        it('uploads through onImageUpload for a spread Image command', async () => {
+            const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null)
+            const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+            const commands = buildDefaultSlashCommands({ image: true })
+            const api = mountWith({
+                slash: true,
+                image: true,
+                onImageUpload: async () => 'https://example.com/a.png',
+                slashCommands: commands
+            })
+            await vi.waitFor(() => expect(api()?.editor).not.toBeNull())
+            commands.find((c) => c.id === 'image')!.run({ editor: api()!.editor! })
+            await vi.waitFor(() => expect(click).toHaveBeenCalled())
+            expect((click.mock.contexts[0] as HTMLInputElement).type).toBe('file')
+            expect(prompt).not.toHaveBeenCalled()
+            click.mockRestore()
+            prompt.mockRestore()
+        })
+    })
+
+    describe('image alt text and embed titles', () => {
+        const mountWithApi = (props: Record<string, unknown>) => {
+            let api: EditorApi | undefined
+            const screen = render(Editor, {
+                ...props,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            return { container: screen.container, api: () => api }
+        }
+        const dialog = () => page.getByRole('dialog')
+
+        it('takes alt text when inserting an image by URL', async () => {
+            const { container, api } = mountWithApi({ image: true })
+            await vi.waitFor(() => expect(api()?.editor).not.toBeNull())
+            api()!.run('image')
+            await dialog()
+                .getByRole('textbox', { name: /Image URL/ })
+                .fill('https://example.com/cat.png')
+            await dialog().getByRole('textbox', { name: 'Alt text' }).fill('A cat on a keyboard')
+            await dialog().getByRole('button', { name: 'Insert' }).click()
+
+            await vi.waitFor(() => {
+                const img = getProseMirror(container)?.querySelector('img')
+                expect(img?.getAttribute('src')).toBe('https://example.com/cat.png')
+                expect(img?.getAttribute('alt')).toBe('A cat on a keyboard')
+            })
+        })
+
+        it('edits the alt text of a selected image', async () => {
+            const onImageUpload = vi.fn()
+            const { container, api } = mountWithApi({
+                image: true,
+                onImageUpload,
+                value: '<p>Before</p><img src="https://example.com/a.png"><p>After</p>'
+            })
+            await vi.waitFor(() => expect(api()?.editor).not.toBeNull())
+            const editor = api()!.editor!
+            let imagePos = -1
+            editor.state.doc.descendants((node, pos) => {
+                if (node.type.name === 'image') imagePos = pos
+            })
+            editor.commands.setNodeSelection(imagePos)
+
+            api()!.run('image')
+            const alt = dialog().getByRole('textbox', { name: 'Alt text' })
+            await alt.fill('A described image')
+            expect(
+                dialog()
+                    .getByRole('textbox', { name: /Image URL/ })
+                    .query()
+            ).toBeNull()
+            await dialog().getByRole('button', { name: 'Save' }).click()
+
+            await vi.waitFor(() => {
+                expect(getProseMirror(container)?.querySelector('img')?.getAttribute('alt')).toBe(
+                    'A described image'
+                )
+            })
+            expect(onImageUpload).not.toHaveBeenCalled()
+        })
+
+        it('gives a YouTube embed a title and only valid iframe attributes', async () => {
+            const { api } = mountWithApi({ youtube: true })
+            await vi.waitFor(() => expect(api()?.editor).not.toBeNull())
+            api()!.run('youtube')
+            await dialog()
+                .getByRole('textbox', { name: /Video URL/ })
+                .fill('https://youtu.be/aqz-KE-bpKQ')
+            await dialog().getByRole('textbox', { name: 'Video title' }).fill('Big Buck Bunny')
+            await dialog().getByRole('button', { name: 'Embed' }).click()
+
+            await vi.waitFor(() => expect(api()!.getValue('html')).toContain('<iframe'))
+            const iframe = new DOMParser()
+                .parseFromString(api()!.getValue('html') as string, 'text/html')
+                .querySelector('iframe')!
+            expect(iframe.getAttribute('title')).toBe('Big Buck Bunny')
+            expect(iframe.getAttributeNames().sort()).toEqual(
+                ['allowfullscreen', 'class', 'height', 'src', 'title', 'width'].sort()
+            )
+            expect(iframe.getAttribute('allowfullscreen')).toBe('')
+        })
+
+        it('falls back to a generic YouTube title and keeps a saved one', async () => {
+            const saved =
+                '<div data-youtube-video=""><iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" title="Saved title"></iframe></div>'
+            const { api } = mountWithApi({ youtube: true, value: saved })
+            await vi.waitFor(() => expect(api()?.editor).not.toBeNull())
+            expect(api()!.getValue('html')).toContain('title="Saved title"')
+
+            api()!.setValue('<p></p>')
+            api()!.editor!.commands.setYoutubeVideo({ src: 'https://youtu.be/aqz-KE-bpKQ' })
+            expect(api()!.getValue('html')).toContain('title="YouTube video"')
+        })
+    })
+
+    describe('accessible name', () => {
+        const inFormField = (props: Record<string, unknown> = {}) =>
+            createRawSnippet(() => {
+                const context = getAllContexts()
+                return {
+                    render: () => '<div></div>',
+                    setup: (target) => {
+                        const instance = mount(Editor, { target, props, context })
+                        return () => unmount(instance)
+                    }
+                }
+            })
+
+        const getTextboxes = (container: Element) => container.querySelectorAll('[role="textbox"]')
+
+        it('renders the editable element as the only textbox', async () => {
+            const { container } = render(Editor, { readonly: true })
+            await vi.waitFor(() => expect(getProseMirror(container)).not.toBeNull())
+            const textboxes = getTextboxes(container)
+            expect(textboxes).toHaveLength(1)
+            expect(textboxes[0]).toBe(getProseMirror(container))
+            expect(textboxes[0].getAttribute('aria-multiline')).toBe('true')
+            expect(getContent(container)?.hasAttribute('aria-readonly')).toBe(false)
+        })
+
+        it('is named by its FormField label', async () => {
+            render(FormField, { name: 'body', label: 'Body', children: inFormField() })
+            await expect.element(page.getByRole('textbox', { name: 'Body' })).toBeInTheDocument()
+            expect(document.querySelectorAll('[role="textbox"]')).toHaveLength(1)
+        })
+
+        it('leaves no label for pointing at a non-labelable element', async () => {
+            render(FormField, { name: 'body', label: 'Body', children: inFormField() })
+            await vi.waitFor(() => expect(document.querySelector('.ProseMirror')).not.toBeNull())
+            await vi.waitFor(() => {
+                const label = document.getElementById('form-field-body-label') as HTMLLabelElement
+                expect(label.htmlFor).toBe('')
+            })
+        })
+
+        it('focuses the editor when its FormField label is clicked', async () => {
+            render(FormField, { name: 'body', label: 'Body', children: inFormField() })
+            await vi.waitFor(() => expect(document.querySelector('.ProseMirror')).not.toBeNull())
+            await page.getByText('Body').click()
+            await vi.waitFor(() => {
+                expect(document.activeElement).toBe(document.querySelector('.ProseMirror'))
+            })
+        })
+
+        it('points aria-invalid and aria-describedby at the FormField error', async () => {
+            render(FormField, {
+                name: 'body',
+                label: 'Body',
+                error: 'Required',
+                children: inFormField()
+            })
+            await vi.waitFor(() => {
+                const pm = document.querySelector('.ProseMirror')
+                expect(pm?.getAttribute('aria-invalid')).toBe('true')
+                const errorId = pm?.getAttribute('aria-describedby')
+                expect(errorId && document.getElementById(errorId)?.textContent).toContain(
+                    'Required'
+                )
+            })
+        })
+
+        it('forwards aria-label to the textbox instead of the root', async () => {
+            const { container } = render(Editor, { 'aria-label': 'Message' })
+            await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
+            expect(getRoot(container).hasAttribute('aria-label')).toBe(false)
+        })
+
+        it('forwards aria-labelledby and aria-describedby to the textbox', async () => {
+            const { container } = render(Editor, {
+                'aria-labelledby': 'external-label',
+                'aria-describedby': 'external-help'
+            })
+            await vi.waitFor(() => {
+                const pm = getProseMirror(container)
+                expect(pm?.getAttribute('aria-labelledby')).toBe('external-label')
+                expect(pm?.getAttribute('aria-describedby')).toBe('external-help')
+            })
+            expect(getRoot(container).hasAttribute('aria-labelledby')).toBe(false)
+        })
+
+        it('keeps the textbox states in step with the props', async () => {
+            const screen = render(Editor, { readonly: true })
+            const pm = () => getProseMirror(screen.container)
+            await vi.waitFor(() => expect(pm()?.getAttribute('aria-readonly')).toBe('true'))
+            await screen.rerender({ readonly: false, disabled: true })
+            await vi.waitFor(() => {
+                expect(pm()?.hasAttribute('aria-readonly')).toBe(false)
+                expect(pm()?.getAttribute('aria-disabled')).toBe('true')
+            })
+            await screen.rerender({ disabled: false })
+            await vi.waitFor(() => expect(pm()?.hasAttribute('aria-disabled')).toBe(false))
+            expect(pm()?.getAttribute('role')).toBe('textbox')
+        })
+    })
+
     // ==================== PHASE 3: SLASH COMMANDS ====================
 
     describe('slash commands (Phase 3)', () => {
@@ -862,6 +1167,33 @@ describe('Editor', () => {
             expect(promptError()).toBeNull()
         })
 
+        it('confirms with a click right after an error is fixed', async () => {
+            const { container } = render(Editor, { image: true, toolbar: ['image'] })
+            await vi.waitFor(() => expect(getProseMirror(container)).not.toBeNull())
+            ;(
+                container.querySelector(
+                    '[role="toolbar"] button[data-action="image"]'
+                ) as HTMLButtonElement
+            ).click()
+            const url = page.getByRole('dialog').getByRole('textbox', { name: /Image URL/ })
+            const insert = page.getByRole('dialog').getByRole('button', { name: 'Insert' })
+            await url.fill('javascript:alert(1)')
+            await insert.click()
+            await vi.waitFor(() => expect(promptError()).not.toBeNull())
+
+            await url.fill('https://example.com/fixed.png')
+            await insert.click()
+
+            await vi.waitFor(() => {
+                expect(document.querySelector('[role="dialog"]')).toBeNull()
+                expect(
+                    getProseMirror(container)?.querySelector(
+                        'img[src="https://example.com/fixed.png"]'
+                    )
+                ).not.toBeNull()
+            })
+        })
+
         it('asks for a url and an optional display text', async () => {
             const { container } = render(Editor, {})
             await openLinkPrompt(container)
@@ -949,7 +1281,7 @@ describe('Editor', () => {
             })
         })
 
-        it('keeps a single url field for the youtube prompt', async () => {
+        it('asks for a video url and title, not link text', async () => {
             const { container } = render(Editor, { youtube: true, toolbar: ['youtube'] })
             await vi.waitFor(() => expect(getProseMirror(container)).not.toBeNull())
 
@@ -963,7 +1295,7 @@ describe('Editor', () => {
                 (el) => el.textContent?.trim()
             )
 
-            expect(labels).toEqual(['Video URL'])
+            expect(labels).toEqual(['Video URL', 'Video title'])
         })
 
         it('still validates once the user leaves the field empty', async () => {
@@ -1182,6 +1514,25 @@ describe('Editor', () => {
             const uploaded = onImageUpload.mock.calls[0][0] as File
             expect(uploaded).toBeInstanceOf(File)
             expect(uploaded.type).toBe('image/png')
+        })
+
+        it('takes alt text in the crop dialog', async () => {
+            const onImageUpload = vi.fn().mockResolvedValue('https://cdn.test/a.png')
+            const { container } = render(Editor, { image: true, imageCrop: true, onImageUpload })
+            await vi.waitFor(() => expect(getProseMirror(container)).not.toBeNull())
+
+            pasteFile(container, await pngFile())
+            await vi.waitFor(() => expect(cropperReady()).not.toBeNull())
+            await page
+                .getByRole('dialog')
+                .getByRole('textbox', { name: 'Alt text' })
+                .fill('A blue banner')
+            dialogButton('Insert')!.click()
+
+            await vi.waitFor(() => {
+                const img = getProseMirror(container)?.querySelector('img')
+                expect(img?.getAttribute('alt')).toBe('A blue banner')
+            })
         })
 
         it('keeps the whole image when the user confirms without dragging', async () => {

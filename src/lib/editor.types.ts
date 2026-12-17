@@ -232,7 +232,7 @@ export interface EditorApi {
     run: (action: ToolbarAction) => void
     /** Serialize current content. Format defaults to the component's `output` prop. */
     getValue: (format?: EditorOutput) => string | EditorJSON
-    /** Replace content programmatically. Does NOT fire `onValueChange`. */
+    /** Replace content programmatically and update the bound `value`. Does NOT fire `onValueChange`. */
     setValue: (value: string | EditorJSON) => void
     /** Empty the document. */
     clear: () => void
