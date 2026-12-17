@@ -1,8 +1,6 @@
 <script lang="ts">
-    import Modal from '../Modal/Modal.svelte'
-    import Button from '../Button/Button.svelte'
-    import ImageCropper from '../ImageCropper/ImageCropper.svelte'
-    import type { ImageCropperApi } from '../ImageCropper/image-cropper.types.js'
+    import { Button, ImageCropper, Modal } from 'sv5ui'
+    import type { ImageCropperApi } from 'sv5ui'
     import type { EditorImageCropOptions } from './editor.types.js'
 
     interface Props {

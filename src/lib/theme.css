@@ -1,0 +1,9 @@
+/**
+ * Registers the editor's compiled output as a Tailwind source, so the utility
+ * classes it uses are generated in the consuming app. Import it after the
+ * sv5ui theme:
+ *
+ *     @import 'sv5ui/theme.css';
+ *     @import '@sv5ui/editor/theme.css';
+ */
+@source '.';

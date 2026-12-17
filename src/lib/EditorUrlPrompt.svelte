@@ -1,11 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte'
-    import Modal from '../Modal/Modal.svelte'
-    import Input from '../Input/Input.svelte'
-    import Button from '../Button/Button.svelte'
-    import Form from '../Form/Form.svelte'
-    import FormField from '../FormField/FormField.svelte'
-    import type { FormApi, FormError, FormSubmitEvent } from '../Form/form.types.js'
+    import { Button, Form, FormField, Input, Modal } from 'sv5ui'
+    import type { FormApi, FormError, FormSubmitEvent } from 'sv5ui'
     import { httpUrlSchema, type UrlSchema } from './editor.schemas.js'
 
     export interface UrlPromptResult {

@@ -9,8 +9,7 @@
     import BubbleMenuExt from '@tiptap/extension-bubble-menu'
     import { untrack } from 'svelte'
     import { editorVariants, editorDefaults } from './editor.variants.js'
-    import { getComponentConfig } from '../../config.js'
-    import { useFormField, useFormFieldEmit } from '../../hooks/useFormField/index.js'
+    import { Icon, Tooltip, getComponentConfig, useFormField, useFormFieldEmit } from 'sv5ui'
     import { TOOLBAR_ACTIONS, DEFAULT_TOOLBAR, type ToolbarActionDef } from './editor.toolbar.js'
     import { buildExtensions } from './editor.extensions.js'
     import { buildMentionSuggestion } from './editor.suggestion.js'
@@ -21,8 +20,6 @@
         EditorReactiveState,
         ToolbarAction
     } from './editor.types.js'
-    import Icon from '../Icon/Icon.svelte'
-    import Tooltip from '../Tooltip/Tooltip.svelte'
     import EditorUrlPrompt from './EditorUrlPrompt.svelte'
     import type { UrlPromptResult } from './EditorUrlPrompt.svelte'
     import EditorImageCropDialog from './EditorImageCropDialog.svelte'
@@ -90,8 +87,7 @@
 
     function getMarkdownStorage(ed: Editor): { getMarkdown?: () => string } | undefined {
         return (ed.storage as unknown as Record<string, unknown>).markdown as
-            | { getMarkdown?: () => string }
-            | undefined
+            { getMarkdown?: () => string } | undefined
     }
 
     const hasError = $derived(

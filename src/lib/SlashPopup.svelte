@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { SlashCommand } from './editor.types.js'
-    import Icon from '../Icon/Icon.svelte'
+    import { Icon } from 'sv5ui'
 
     interface Props {
         items: SlashCommand[]

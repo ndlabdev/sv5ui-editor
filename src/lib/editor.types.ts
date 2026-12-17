@@ -153,7 +153,7 @@ export interface EditorReactiveState {
     active: Partial<Record<ToolbarAction, boolean>>
     /** Whether each command is currently runnable. */
     can: { undo: boolean; redo: boolean }
-    /** Total character count (from `@tiptap/extension-character-count`). */
+    /** Total character count (from `CharacterCount` in `@tiptap/extensions`). */
     charCount: number
     /** Total word count. */
     wordCount: number
@@ -245,7 +245,7 @@ export interface EditorApi {
 // ============================================================================
 
 /**
- * Props for the Editor component (sub-export `sv5ui/editor`).
+ * Props for the Editor component (`@sv5ui/editor`).
  *
  * Rich-text WYSIWYG editor built on Tiptap v3 + ProseMirror. Renders a
  * toolbar (configurable or hidden) and a content area. Bindable `value` in
@@ -262,7 +262,7 @@ export interface EditorApi {
  * @example
  * ```svelte
  * <script>
- *   import { Editor } from 'sv5ui/editor'
+ *   import { Editor } from '@sv5ui/editor'
  *   let content = $state('<p>Start writing…</p>')
  * </script>
  *
@@ -353,7 +353,7 @@ export interface EditorProps extends Omit<
     // Limits
     // ------------------------------------------------------------------------
 
-    /** Hard cap on character count (enforced via `@tiptap/extension-character-count`). */
+    /** Hard cap on character count (enforced via `CharacterCount` in `@tiptap/extensions`). */
     maxLength?: number
     /** Show character/word counter in the footer. @default false */
     showCount?: boolean

@@ -1,17 +1,7 @@
 <script lang="ts">
-    import { Editor } from '$lib/components/Editor/index.js'
-    import type { EditorApi, EditorJSON, MentionItem } from '$lib/components/Editor/index.js'
-    import {
-        Button,
-        Badge,
-        Separator,
-        Card,
-        Icon,
-        Form,
-        FormField,
-        Input,
-        Link
-    } from '$lib/index.js'
+    import { Editor } from '$lib/index.js'
+    import type { EditorApi, EditorJSON, MentionItem } from '$lib/index.js'
+    import { Button, Badge, Separator, Card, Icon, Form, FormField, Input, Link } from 'sv5ui'
 
     let basicHtml = $state('<p>Start writing here…</p>')
 
@@ -101,19 +91,17 @@
 
     let serializedJson = $derived(JSON.stringify(jsonValue, null, 2))
 
-    const importExample = "import { Editor } from 'sv5ui/editor'"
+    const importExample = "import { Editor } from '@sv5ui/editor'"
 </script>
 
 <div class="space-y-8">
     <div class="space-y-2">
         <h1 class="text-2xl font-bold">Editor</h1>
         <p class="text-on-surface-variant">
-            Rich-text WYSIWYG editor built on <strong>Tiptap v3</strong> + ProseMirror. Imported via
-            the sub-export
+            Rich-text WYSIWYG editor built on <strong>Tiptap v3</strong> + ProseMirror. Installed as
             <code class="rounded bg-surface-container-highest px-1.5 py-0.5 text-xs"
-                >sv5ui/editor</code
-            >
-            — only adds Tiptap to your bundle when actually used.
+                >@sv5ui/editor</code
+            >, which brings its own Tiptap.
         </p>
         <div class="flex flex-wrap gap-2 pt-1">
             <Badge variant="soft" color="info" label="Phase 1 (v1.8)" />

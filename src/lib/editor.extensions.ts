@@ -1,10 +1,9 @@
 import { Extension, type AnyExtension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
-import Placeholder from '@tiptap/extension-placeholder'
+import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import TextAlign from '@tiptap/extension-text-align'
 import Typography from '@tiptap/extension-typography'
-import CharacterCount from '@tiptap/extension-character-count'
 import Image from '@tiptap/extension-image'
 import Mention from '@tiptap/extension-mention'
 import Youtube from '@tiptap/extension-youtube'
@@ -120,12 +119,7 @@ function buildImageExt(): AnyExtension {
 }
 
 async function buildTableExts(): Promise<AnyExtension[]> {
-    const [{ Table }, { TableRow }, { TableCell }, { TableHeader }] = await Promise.all([
-        import('@tiptap/extension-table'),
-        import('@tiptap/extension-table-row'),
-        import('@tiptap/extension-table-cell'),
-        import('@tiptap/extension-table-header')
-    ])
+    const { Table, TableRow, TableCell, TableHeader } = await import('@tiptap/extension-table')
     return [
         Table.configure({
             resizable: true,
