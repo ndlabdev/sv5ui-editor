@@ -20,10 +20,12 @@
         urlLabel?: string
         urlHelp?: string
         urlIcon?: string
+        urlField?: boolean
         textField?: boolean
         textLabel?: string
         textPlaceholder?: string
         textHelp?: string
+        textIcon?: string
         initialText?: string
         onConfirm?: (result: UrlPromptResult) => void
         onCancel?: () => void
@@ -40,10 +42,12 @@
         urlLabel = 'URL',
         urlHelp,
         urlIcon = 'lucide:link',
+        urlField = true,
         textField = false,
         textLabel = 'Display text',
         textPlaceholder = 'The text people will see',
         textHelp = 'Leave empty to show the link itself.',
+        textIcon = 'lucide:type',
         initialText = '',
         onConfirm,
         onCancel
@@ -54,6 +58,7 @@
     let formApi = $state<FormApi<UrlFormState>>()
     let formState = $state<UrlFormState>({ url: '', text: '' })
     let inputRef: HTMLInputElement | null = $state(null)
+    let textRef: HTMLInputElement | null = $state(null)
     let settled = $state(false)
 
     const resolvedSchema = $derived(schema ?? httpUrlSchema)
@@ -76,10 +81,12 @@
         // side, while the dialog moves focus to its first element, blurs the
         // input again and the form validates an untouched field.
         event.preventDefault()
-        inputRef?.focus()
+        const target = urlField ? inputRef : textRef
+        target?.focus()
     }
 
     async function validate(state: object): Promise<FormError[]> {
+        if (!urlField) return []
         const url = (state as Partial<UrlFormState>).url ?? ''
         const result = await resolvedSchema['~standard'].validate(url)
         if (result.issues) {
@@ -93,6 +100,10 @@
         settled = true
         onConfirm?.({ url: data.url.trim(), text: (data.text ?? '').trim() })
         open = false
+    }
+
+    function keepFieldFocus(event: MouseEvent): void {
+        event.preventDefault()
     }
 
     function cancel(): void {
@@ -111,25 +122,28 @@
             onsubmit={handleSubmit}
             class="flex flex-col gap-4 py-1"
         >
-            <FormField name="url" label={urlLabel} help={urlHelp} required>
-                <Input
-                    bind:ref={inputRef}
-                    bind:value={formState.url}
-                    {placeholder}
-                    leadingIcon={urlIcon}
-                    type="url"
-                    autocomplete="off"
-                    spellcheck={false}
-                    class="w-full"
-                />
-            </FormField>
+            {#if urlField}
+                <FormField name="url" label={urlLabel} help={urlHelp} required>
+                    <Input
+                        bind:ref={inputRef}
+                        bind:value={formState.url}
+                        {placeholder}
+                        leadingIcon={urlIcon}
+                        type="url"
+                        autocomplete="off"
+                        spellcheck={false}
+                        class="w-full"
+                    />
+                </FormField>
+            {/if}
 
             {#if textField}
                 <FormField name="text" label={textLabel} hint="Optional" help={textHelp}>
                     <Input
+                        bind:ref={textRef}
                         bind:value={formState.text}
                         placeholder={textPlaceholder}
-                        leadingIcon="lucide:type"
+                        leadingIcon={textIcon}
                         class="w-full"
                     />
                 </FormField>
@@ -138,12 +152,19 @@
     {/snippet}
     {#snippet footer()}
         <div class="flex items-center justify-end gap-2">
-            <Button variant="ghost" size="sm" label="Cancel" onclick={cancel} />
+            <Button
+                variant="ghost"
+                size="sm"
+                label="Cancel"
+                onmousedown={keepFieldFocus}
+                onclick={cancel}
+            />
             <Button
                 color="primary"
                 size="sm"
                 label={confirmLabel}
                 loading={formApi?.loading}
+                onmousedown={keepFieldFocus}
                 onclick={() => void formApi?.submit()}
             />
         </div>

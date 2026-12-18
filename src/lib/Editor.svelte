@@ -11,9 +11,10 @@
     import { editorVariants, editorDefaults } from './editor.variants.js'
     import { Icon, Tooltip, getComponentConfig, useFormField, useFormFieldEmit } from 'sv5ui'
     import { TOOLBAR_ACTIONS, DEFAULT_TOOLBAR, type ToolbarActionDef } from './editor.toolbar.js'
-    import { buildExtensions } from './editor.extensions.js'
+    import { buildExtensions, YOUTUBE_FALLBACK_TITLE } from './editor.extensions.js'
     import { buildMentionSuggestion } from './editor.suggestion.js'
     import { buildDefaultSlashCommands } from './editor.slash.svelte.js'
+    import { registerEditorHost } from './editor.host.js'
     import type {
         EditorApi,
         EditorJSON,
@@ -23,6 +24,7 @@
     import EditorUrlPrompt from './EditorUrlPrompt.svelte'
     import type { UrlPromptResult } from './EditorUrlPrompt.svelte'
     import EditorImageCropDialog from './EditorImageCropDialog.svelte'
+    import type { CroppedImage } from './EditorImageCropDialog.svelte'
     import {
         httpUrlSchema,
         youtubeUrlSchema,
@@ -77,6 +79,9 @@
         bubbleMenuSlot,
         header,
         footer,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledBy,
+        'aria-describedby': ariaDescribedByProp,
         ...restProps
     }: Props = $props()
 
@@ -96,13 +101,44 @@
     const resolvedColor = $derived(hasError ? 'error' : color)
     const resolvedId = $derived(id ?? formFieldContext?.ariaId)
     const resolvedName = $derived(name ?? formFieldContext?.name)
-    const ariaDescribedBy = $derived(
+    const fieldDescribedBy = $derived(
         !formFieldContext
             ? undefined
-            : hasError
-              ? `${formFieldContext.ariaId}-error`
-              : `${formFieldContext.ariaId}-description ${formFieldContext.ariaId}-help`
+            : formFieldContext.describedBy !== undefined
+              ? formFieldContext.describedBy
+              : hasError
+                ? `${formFieldContext.ariaId}-error`
+                : `${formFieldContext.ariaId}-description ${formFieldContext.ariaId}-help`
     )
+    const ariaDescribedBy = $derived.by(() => {
+        const ids = [ariaDescribedByProp, fieldDescribedBy]
+            .flatMap((list) => list?.split(/\s+/) ?? [])
+            .filter(Boolean)
+        return ids.length ? [...new Set(ids)].join(' ') : undefined
+    })
+    const labelledBy = $derived(
+        ariaLabel !== undefined || ariaLabelledBy !== undefined
+            ? ariaLabelledBy
+            : formFieldContext?.labelId
+    )
+    const editableAttributes = $derived.by(() => {
+        const attributes: Record<string, string> = { 'aria-multiline': 'true' }
+        if (resolvedId) attributes.id = resolvedId
+        if (resolvedName) attributes['data-name'] = resolvedName
+        if (ariaLabel) attributes['aria-label'] = ariaLabel
+        if (labelledBy) attributes['aria-labelledby'] = labelledBy
+        if (ariaDescribedBy) attributes['aria-describedby'] = ariaDescribedBy
+        if (hasError) attributes['aria-invalid'] = 'true'
+        if (readonly) attributes['aria-readonly'] = 'true'
+        if (disabled) attributes['aria-disabled'] = 'true'
+        return attributes
+    })
+
+    $effect(() => {
+        const current = resolvedId
+        formFieldContext?.setControlId?.(current, false)
+        return () => formFieldContext?.setControlId?.(undefined)
+    })
 
     let contentElement: HTMLDivElement | null = $state(null)
     let bubbleElement: HTMLDivElement | null = $state(null)
@@ -181,25 +217,7 @@
     function resolveSlashCommands() {
         if (slashCommands) return slashCommands
         if (!slash) return undefined
-        return buildDefaultSlashCommands({
-            image,
-            tables,
-            youtube,
-            promptUrl: (opts) =>
-                new Promise<string | null>((resolve) => {
-                    let done = false
-                    const settle = (value: string | null): void => {
-                        if (done) return
-                        done = true
-                        resolve(value)
-                    }
-                    openUrlPrompt({
-                        ...opts,
-                        onConfirm: (result) => settle(result.url),
-                        onCancel: () => settle(null)
-                    })
-                })
-        })
+        return buildDefaultSlashCommands({ image, tables, youtube })
     }
 
     function resolveExtensions(): AnyExtension[] | Promise<AnyExtension[]> {
@@ -248,12 +266,7 @@
         const initialContent = untrack(() => value ?? '')
         const initialEditable = untrack(() => !disabled && !readonly)
         const initialAutofocus = untrack(() => autofocus)
-        const initialAttrs = untrack(() => ({
-            id: resolvedId,
-            ...(resolvedName ? { 'data-name': resolvedName } : {}),
-            ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
-            ...(hasError ? { 'aria-invalid': 'true' } : {})
-        }))
+        const initialAttrs = untrack(() => editableAttributes)
         const el = contentElement
         const result = untrack(() => resolveExtensions())
 
@@ -269,7 +282,7 @@
                 editable: initialEditable,
                 autofocus: initialAutofocus,
                 editorProps: {
-                    attributes: initialAttrs as Record<string, string>
+                    attributes: initialAttrs
                 },
                 onCreate: ({ editor: e }) => syncState(e),
                 onUpdate: ({ editor: e }) => {
@@ -293,17 +306,28 @@
                     onBlur?.()
                 }
             })
+            unregisterHost = registerEditorHost(ed, {
+                openLink: openLinkPrompt,
+                openImage: openImagePicker,
+                openYoutube: openYoutubePrompt
+            })
             editor = ed
         }
 
+        let unregisterHost: (() => void) | undefined
+
         if (result instanceof Promise) {
-            result.then(create)
+            result.then(create).catch((error: unknown) => {
+                // eslint-disable-next-line no-console
+                console.error('[Editor] failed to load extensions', error)
+            })
         } else {
             create(result)
         }
 
         return () => {
             cancelled = true
+            unregisterHost?.()
             ed?.destroy()
             editor = null
         }
@@ -318,14 +342,23 @@
     })
 
     $effect(() => {
-        if (!contentElement) return
-        const pm = contentElement.querySelector('.ProseMirror') as HTMLElement | null
-        if (!pm) return
-        if (hasError) pm.setAttribute('aria-invalid', 'true')
-        else pm.removeAttribute('aria-invalid')
-        if (ariaDescribedBy) pm.setAttribute('aria-describedby', ariaDescribedBy)
-        else pm.removeAttribute('aria-describedby')
-        if (resolvedId) pm.setAttribute('id', resolvedId)
+        const attributes = editableAttributes
+        if (!editor) return
+        editor.setOptions({ editorProps: { attributes } })
+    })
+
+    $effect(() => {
+        const labelId = formFieldContext?.labelId
+        const ed = editor
+        if (!labelId || !ed || !contentElement) return
+        const root = contentElement.getRootNode() as Document | ShadowRoot
+        const onClick = (event: Event) => {
+            if (disabled) return
+            const target = event.target as Element | null
+            if (target?.closest?.(`[id="${CSS.escape(labelId)}"]`)) ed.commands.focus()
+        }
+        root.addEventListener('click', onClick)
+        return () => root.removeEventListener('click', onClick)
     })
 
     $effect(() => {
@@ -370,6 +403,9 @@
             suppressUpdate = true
             editor.commands.setContent(next as string | EditorJSON, { emitUpdate: false })
             suppressUpdate = false
+            const serialized = serialize(editor)
+            lastEmitted = serialized
+            value = serialized
             syncState(editor)
         },
         clear() {
@@ -425,9 +461,12 @@
         urlLabel?: string
         urlHelp?: string
         urlIcon?: string
+        urlField?: boolean
         textField?: boolean
         textLabel?: string
         textPlaceholder?: string
+        textHelp?: string
+        textIcon?: string
         initialText?: string
         onConfirm?: (result: UrlPromptResult) => void
         onCancel?: () => void
@@ -451,9 +490,12 @@
         urlLabel?: string
         urlHelp?: string
         urlIcon?: string
+        urlField?: boolean
         textField?: boolean
         textLabel?: string
         textPlaceholder?: string
+        textHelp?: string
+        textIcon?: string
         initialText?: string
         onConfirm: (result: UrlPromptResult) => void
         onCancel?: () => void
@@ -469,9 +511,12 @@
             urlLabel: opts.urlLabel,
             urlHelp: opts.urlHelp,
             urlIcon: opts.urlIcon,
+            urlField: opts.urlField,
             textField: opts.textField,
             textLabel: opts.textLabel,
             textPlaceholder: opts.textPlaceholder,
+            textHelp: opts.textHelp,
+            textIcon: opts.textIcon,
             initialText: opts.initialText,
             onConfirm: opts.onConfirm,
             onCancel: opts.onCancel
@@ -491,13 +536,13 @@
     let cropPrompt = $state<{
         open: boolean
         file: File | null
-        settle?: (value: File | null) => void
+        settle?: (value: CroppedImage | null) => void
     }>({ open: false, file: null })
 
-    function cropBeforeUpload(file: File): Promise<File | null> {
+    function cropBeforeUpload(file: File): Promise<CroppedImage | null> {
         return new Promise((resolve) => {
             let done = false
-            const settle = (value: File | null): void => {
+            const settle = (value: CroppedImage | null): void => {
                 if (done) return
                 done = true
                 resolve(value)
@@ -510,27 +555,24 @@
     async function uploadImage(file: File, position?: number): Promise<void> {
         if (!editor || !onImageUpload) return
 
-        const source = cropOptions ? await cropBeforeUpload(file) : file
+        const source = cropOptions ? await cropBeforeUpload(file) : { file, alt: '' }
         if (!source) return
 
         try {
-            const url = await onImageUpload(source)
+            const url = await onImageUpload(source.file)
             if (!isSafeImageSrc(url)) {
                 // eslint-disable-next-line no-console
                 console.warn('[Editor] blocked unsafe image src from onImageUpload:', url)
                 return
             }
 
+            const attrs = { src: url, alt: source.alt || null }
             if (position === undefined) {
-                editor.chain().focus().setImage({ src: url }).run()
+                editor.chain().focus().insertContent({ type: 'image', attrs }).run()
                 return
             }
 
-            editor
-                .chain()
-                .focus()
-                .insertContentAt(position, { type: 'image', attrs: { src: url } })
-                .run()
+            editor.chain().focus().insertContentAt(position, { type: 'image', attrs }).run()
         } catch (err) {
             if (onImageUploadError) {
                 onImageUploadError(err)
@@ -557,18 +599,56 @@
         await uploadImage(file)
     }
 
+    const altTextField = {
+        textField: true,
+        textLabel: 'Alt text',
+        textPlaceholder: 'What the image shows',
+        textHelp:
+            "Describe the image for people who can't see it. Leave empty if it is only decorative.",
+        textIcon: 'lucide:text'
+    }
+
+    function openImageAltPrompt(): void {
+        if (!editor) return
+        openUrlPrompt({
+            ...altTextField,
+            title: 'Image description',
+            description:
+                'Alt text is read aloud by screen readers and shown if the image fails to load.',
+            confirmLabel: 'Save',
+            urlField: false,
+            initialText: (editor.getAttributes('image').alt as string | null) ?? '',
+            onConfirm: ({ text }) => {
+                editor
+                    ?.chain()
+                    .focus()
+                    .updateAttributes('image', { alt: text || null })
+                    .run()
+            }
+        })
+    }
+
     function openImagePicker(): void {
         if (!editor) return
+        if (editor.isActive('image')) {
+            openImageAltPrompt()
+            return
+        }
         if (!onImageUpload) {
             openUrlPrompt({
+                ...altTextField,
                 title: 'Insert image',
                 description: 'Paste a link to the image you want to insert.',
                 placeholder: 'https://example.com/image.png',
                 schema: httpUrlSchema,
                 urlLabel: 'Image URL',
                 urlIcon: 'lucide:image',
-                onConfirm: ({ url }) => {
-                    editor?.chain().focus().setImage({ src: url }).run()
+                onConfirm: ({ url, text }) => {
+                    editor
+                        ?.chain()
+                        .focus()
+                        .setImage({ src: url, alt: text || undefined })
+                        .run()
                 }
             })
             return
@@ -586,8 +666,14 @@
             schema: youtubeUrlSchema,
             urlLabel: 'Video URL',
             urlIcon: 'lucide:youtube',
-            onConfirm: ({ url }) => {
-                editor?.commands.setYoutubeVideo({ src: url })
+            textField: true,
+            textLabel: 'Video title',
+            textPlaceholder: 'What the video is about',
+            textHelp: `Announced by screen readers. Defaults to "${YOUTUBE_FALLBACK_TITLE}".`,
+            textIcon: 'lucide:text',
+            onConfirm: ({ url, text }) => {
+                const options: { src: string } = { src: url, ...(text ? { title: text } : {}) }
+                editor?.commands.setYoutubeVideo(options)
             }
         })
     }
@@ -671,18 +757,6 @@
 
     function runAction(def: ToolbarActionDef, id: ToolbarAction): void {
         if (!editor) return
-        if (id === 'image') {
-            openImagePicker()
-            return
-        }
-        if (id === 'youtube') {
-            openYoutubePrompt()
-            return
-        }
-        if (id === 'link') {
-            openLinkPrompt()
-            return
-        }
         if (id === 'table') {
             tableMenuOpen = !tableMenuOpen
             return
@@ -799,15 +873,7 @@
         {@render header()}
     {/if}
 
-    <div
-        bind:this={contentElement}
-        class={classes.content}
-        data-editor-content
-        role="textbox"
-        aria-multiline="true"
-        aria-readonly={readonly}
-        aria-disabled={disabled}
-    ></div>
+    <div bind:this={contentElement} class={classes.content} data-editor-content></div>
 
     {#if footer}
         {@render footer()}
@@ -880,9 +946,12 @@
     urlLabel={urlPrompt.urlLabel}
     urlHelp={urlPrompt.urlHelp}
     urlIcon={urlPrompt.urlIcon}
+    urlField={urlPrompt.urlField}
     textField={urlPrompt.textField}
     textLabel={urlPrompt.textLabel}
     textPlaceholder={urlPrompt.textPlaceholder}
+    textHelp={urlPrompt.textHelp}
+    textIcon={urlPrompt.textIcon}
     initialText={urlPrompt.initialText}
     onConfirm={(result) => urlPrompt.onConfirm?.(result)}
     onCancel={() => urlPrompt.onCancel?.()}

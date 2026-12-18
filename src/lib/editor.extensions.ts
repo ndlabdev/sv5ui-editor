@@ -1,4 +1,5 @@
-import { Extension, type AnyExtension } from '@tiptap/core'
+import { createAtomBlockMarkdownSpec, Extension, type AnyExtension } from '@tiptap/core'
+import type { DOMOutputSpec } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import { CharacterCount, Placeholder } from '@tiptap/extensions'
@@ -154,8 +155,47 @@ function buildMentionExt(
     })
 }
 
+export const YOUTUBE_FALLBACK_TITLE = 'YouTube video'
+
+const YOUTUBE_IFRAME_ATTRIBUTES = ['src', 'width', 'height', 'class'] as const
+
+const AccessibleYoutube = Youtube.extend({
+    addAttributes() {
+        return {
+            ...this.parent?.(),
+            title: {
+                default: null,
+                parseHTML: (element) => element.getAttribute('title') || null
+            }
+        }
+    },
+
+    renderHTML(props) {
+        const [wrapper, wrapperAttrs, [, rendered]] = this.parent!(props) as [
+            string,
+            Record<string, unknown>,
+            [string, Record<string, unknown>]
+        ]
+
+        const iframe: Record<string, string> = {}
+        for (const name of YOUTUBE_IFRAME_ATTRIBUTES) {
+            const value = rendered[name]
+            if (value !== null && value !== undefined && value !== '') iframe[name] = String(value)
+        }
+        iframe.title = (props.node.attrs.title as string | null) || YOUTUBE_FALLBACK_TITLE
+        if (this.options.allowFullscreen) iframe.allowfullscreen = ''
+
+        return [wrapper, wrapperAttrs, ['iframe', iframe]] as DOMOutputSpec
+    },
+
+    ...createAtomBlockMarkdownSpec({
+        nodeName: 'youtube',
+        allowedAttributes: ['src', 'width', 'height', 'start', 'title']
+    })
+})
+
 function buildYoutubeExt(): AnyExtension {
-    return Youtube.configure({
+    return AccessibleYoutube.configure({
         controls: true,
         nocookie: true,
         HTMLAttributes: { class: 'sv5ui-editor-youtube' }

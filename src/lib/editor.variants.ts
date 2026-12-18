@@ -120,7 +120,10 @@ export const editorVariants = tv({
             surface: { root: 'focus-within:ring-outline' }
         },
         sticky: {
-            true: { toolbar: 'sticky top-0 z-10 backdrop-blur-sm' },
+            true: {
+                toolbar:
+                    'sticky top-0 z-10 -mx-px -mt-px border-x border-t border-outline-variant backdrop-blur-sm'
+            },
             false: ''
         }
     },

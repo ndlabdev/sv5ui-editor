@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { EditorReactiveState, ToolbarAction } from './editor.types.js'
+import { getEditorHost } from './editor.host.js'
 
 export interface ToolbarActionDef {
     icon: string
@@ -7,17 +8,6 @@ export interface ToolbarActionDef {
     isActive?: (state: EditorReactiveState) => boolean | undefined
     isDisabled?: (state: EditorReactiveState) => boolean | undefined
     run: (editor: Editor) => void
-}
-
-function promptForLink(editor: Editor): void {
-    const previous = (editor.getAttributes('link').href as string | undefined) ?? 'https://'
-    const url = typeof window === 'undefined' ? null : window.prompt('URL', previous)
-    if (url === null) return
-    if (url.trim() === '') {
-        editor.chain().focus().extendMarkRange('link').unsetLink().run()
-        return
-    }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
 }
 
 export const TOOLBAR_ACTIONS: Record<ToolbarAction, ToolbarActionDef> = {
@@ -108,7 +98,7 @@ export const TOOLBAR_ACTIONS: Record<ToolbarAction, ToolbarActionDef> = {
         icon: 'lucide:link',
         label: 'Insert link',
         isActive: (s) => s.active.link,
-        run: promptForLink
+        run: (ed) => getEditorHost(ed)?.openLink()
     },
     unlink: {
         icon: 'lucide:unlink',
@@ -160,12 +150,7 @@ export const TOOLBAR_ACTIONS: Record<ToolbarAction, ToolbarActionDef> = {
     image: {
         icon: 'lucide:image',
         label: 'Insert image',
-        run: (ed) => {
-            if (typeof window === 'undefined') return
-            const url = window.prompt('Image URL', 'https://')
-            if (!url) return
-            ed.chain().focus().setImage({ src: url }).run()
-        }
+        run: (ed) => getEditorHost(ed)?.openImage()
     },
     table: {
         icon: 'lucide:table',
@@ -177,12 +162,7 @@ export const TOOLBAR_ACTIONS: Record<ToolbarAction, ToolbarActionDef> = {
     youtube: {
         icon: 'lucide:youtube',
         label: 'Insert YouTube video',
-        run: (ed) => {
-            if (typeof window === 'undefined') return
-            const url = window.prompt('YouTube URL', 'https://youtu.be/')
-            if (!url) return
-            ed.commands.setYoutubeVideo({ src: url })
-        }
+        run: (ed) => getEditorHost(ed)?.openYoutube()
     }
 }
 

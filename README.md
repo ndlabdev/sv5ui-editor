@@ -242,6 +242,15 @@ raster `data:image/*` URLs pass; `javascript:`, `data:text/*` and
 not to images inserted by URL. Without `onImageUploadError`, a failed upload is
 logged to the console.
 
+Every image can carry alt text. The URL dialog and the crop dialog ask for it
+when the image goes in, and with an image selected the image button edits its
+alt text instead of inserting a new one. Leave it empty only for decorative
+images.
+
+YouTube embeds ask for a title, which screen readers announce for the frame; it
+falls back to "YouTube video". The saved iframe carries only `src`, `width`,
+`height`, `title`, `class` and `allowfullscreen`.
+
 ### Output formats
 
 `output` decides the type of `value` and of `onValueChange`'s argument:
@@ -256,7 +265,7 @@ logged to the console.
 editor, re-key it with `{#key output}`. In markdown, raw HTML is escaped on
 output and stripped on input unless you set `markdownAllowHtml`.
 
-`api.getValue(format)` reads the content in another format on demand.
+`api.getValue(format)` reads the content as HTML or JSON whatever `output` is. Markdown needs `output="markdown"`, since that is what loads the markdown extension; otherwise `getValue('markdown')` returns HTML.
 
 > [!IMPORTANT]
 > The editor schema drops unknown tags, attributes and event handlers, but the
@@ -316,16 +325,16 @@ snippet replaces the character count footer.
 
 `bind:api` gives you an `EditorApi`:
 
-| Member              | Description                                                                       |
-| ------------------- | --------------------------------------------------------------------------------- |
-| `focus(position?)`  | Focus the editor, optionally at `'start'`, `'end'` or a position                  |
-| `run(action)`       | Run any toolbar action, such as `api.run('bold')`                                 |
-| `getValue(format?)` | Read the content as `'html'`, `'json'` or `'markdown'`                            |
-| `setValue(value)`   | Replace the content with HTML or `EditorJSON`                                     |
-| `clear()`           | Empty the editor                                                                  |
-| `insert(content)`   | Insert HTML or `EditorJSON` at the cursor                                         |
-| `state`             | Reactive state: `active`, `can`, `charCount`, `wordCount`, `isEmpty`, `isFocused` |
-| `editor`            | The underlying Tiptap `Editor`, or `null` before mount                            |
+| Member              | Description                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `focus(position?)`  | Focus the editor, optionally at `'start'`, `'end'` or a position                   |
+| `run(action)`       | Run any toolbar action, such as `api.run('bold')`                                  |
+| `getValue(format?)` | Read the content as `'html'` or `'json'`, or `'markdown'` with `output="markdown"` |
+| `setValue(value)`   | Replace the content and the bound `value`, without firing `onValueChange`          |
+| `clear()`           | Empty the editor                                                                   |
+| `insert(content)`   | Insert HTML or `EditorJSON` at the cursor                                          |
+| `state`             | Reactive state: `active`, `can`, `charCount`, `wordCount`, `isEmpty`, `isFocused`  |
+| `editor`            | The underlying Tiptap `Editor`, or `null` before mount                             |
 
 `bind:ref` gives you the root element. `onValueChange`, `onFocus` and `onBlur`
 fire on the matching events.
