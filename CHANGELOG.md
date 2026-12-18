@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Upgrade note:** tables, markdown output and the drag handle no longer install with the editor. Their packages (`@tiptap/extension-table`, `tiptap-markdown`, and `@tiptap/extension-drag-handle` with its Yjs peers) are optional peer dependencies, which takes about 15 MB off an install that does not use them. Apps that use `tables`, `output="markdown"` or `dragHandle` run `npx @sv5ui/editor add` once. Props and output are unchanged. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
+- The drag handle, mentions, slash commands and the bubble menu load on demand, like tables and markdown already did. An editor without them ships about 64 KB gzip less JavaScript; the drag handle alone pulled in Yjs for every app. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
+
+### Added
+
+- `npx @sv5ui/editor add` installs the packages for optional features, from a checklist or by name (`tables`, `markdown`, `drag-handle`, `--all`). It detects the package manager from the lockfile and pins Tiptap packages to the version the editor runs on. `npx @sv5ui/editor list` shows what is installed. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
+- A feature whose packages are missing is skipped with a console error that names the command to run, and the editor still mounts. Markdown output falls back to HTML. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
+
 ## [1.0.0-rc.2] - 2026-12-18
 
 ### Fixed

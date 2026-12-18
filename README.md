@@ -45,6 +45,9 @@ shows the detail on hover. This file is the map.
 | `tailwindcss` | `^4.0.0`                 |
 | Tiptap        | Included, tested on 3.35 |
 
+Tables, markdown output and the drag handle need packages that are not
+installed with the editor. See [Optional features](#optional-features).
+
 The app must already have sv5ui set up, with its theme imported. See the
 [sv5ui installation guide](https://github.com/ndlabdev/sv5ui#quick-start).
 
@@ -100,29 +103,30 @@ Everything beyond the basic toolbar is off by default. Turn on what you need:
 />
 ```
 
-| Feature           | Prop                               | What it adds                                                               |
-| ----------------- | ---------------------------------- | -------------------------------------------------------------------------- |
-| Toolbar           | `toolbar` (on by default)          | Formatting buttons; pass an array to pick and order them                   |
-| Sticky toolbar    | `stickyToolbar`                    | Keeps the toolbar visible while the page scrolls                           |
-| Bubble menu       | `bubbleMenu`                       | A floating format menu over the selected text                              |
-| Slash commands    | `slash`, `slashCommands`           | A `/` command palette for blocks; see [Slash commands](#slash-commands)    |
-| Mentions          | `onMention`, `mentionTrigger`      | An `@` suggestion popup fed by your async lookup                           |
-| Images            | `image`, `onImageUpload`           | Insert by URL, or upload from the picker, a paste or a drop                |
-| Image crop        | `imageCrop`                        | A crop dialog before upload (needs `onImageUpload`)                        |
-| Tables            | `tables`                           | A rows × columns picker; loaded on demand                                  |
-| YouTube           | `youtube`                          | Responsive video embeds from a URL                                         |
-| Drag handle       | `dragHandle`                       | A handle beside each block to reorder it by drag and drop                  |
-| Character count   | `showCount`, `maxLength`           | A character and word counter in the footer; `maxLength` is a hard limit    |
-| Output formats    | `output`                           | `'html'` (default), `'json'` or `'markdown'`; markdown is loaded on demand |
-| Headings          | `headingLevels`                    | Which heading levels are allowed (default `[1, 2, 3]`)                     |
-| Links             | `autolink`, `linkOpenInNewTab`     | Turn typed URLs into links; open links in a new tab (both on by default)   |
-| Read-only, locked | `readonly`, `disabled`             | View-only content, or a fully disabled field                               |
-| Autofocus         | `autofocus`                        | `true`, `'start'`, `'end'` or a document position                          |
-| Form integration  | inside `<FormField>`               | Picks up the field's `id`, `name` and error state                          |
-| Custom extensions | `extensions`, `extensionsOverride` | Add Tiptap extensions, or replace the built-in set                         |
+| Feature           | Prop                               | What it adds                                                             |
+| ----------------- | ---------------------------------- | ------------------------------------------------------------------------ |
+| Toolbar           | `toolbar` (on by default)          | Formatting buttons; pass an array to pick and order them                 |
+| Sticky toolbar    | `stickyToolbar`                    | Keeps the toolbar visible while the page scrolls                         |
+| Bubble menu       | `bubbleMenu`                       | A floating format menu over the selected text                            |
+| Slash commands    | `slash`, `slashCommands`           | A `/` command palette for blocks; see [Slash commands](#slash-commands)  |
+| Mentions          | `onMention`, `mentionTrigger`      | An `@` suggestion popup fed by your async lookup                         |
+| Images            | `image`, `onImageUpload`           | Insert by URL, or upload from the picker, a paste or a drop              |
+| Image crop        | `imageCrop`                        | A crop dialog before upload (needs `onImageUpload`)                      |
+| Tables            | `tables`                           | A rows × columns picker; [optional install](#optional-features)          |
+| YouTube           | `youtube`                          | Responsive video embeds from a URL                                       |
+| Drag handle       | `dragHandle`                       | Reorder blocks by drag and drop; [optional install](#optional-features)  |
+| Character count   | `showCount`, `maxLength`           | A character and word counter in the footer; `maxLength` is a hard limit  |
+| Output formats    | `output`                           | `'html'` (default), `'json'` or `'markdown'` (optional install)          |
+| Headings          | `headingLevels`                    | Which heading levels are allowed (default `[1, 2, 3]`)                   |
+| Links             | `autolink`, `linkOpenInNewTab`     | Turn typed URLs into links; open links in a new tab (both on by default) |
+| Read-only, locked | `readonly`, `disabled`             | View-only content, or a fully disabled field                             |
+| Autofocus         | `autofocus`                        | `true`, `'start'`, `'end'` or a document position                        |
+| Form integration  | inside `<FormField>`               | Picks up the field's `id`, `name` and error state                        |
+| Custom extensions | `extensions`, `extensionsOverride` | Add Tiptap extensions, or replace the built-in set                       |
 
-Tables and markdown are loaded through dynamic `import()`, so the bundler
-splits them out of the base editor chunk when an editor does not use them.
+Tables, markdown, the drag handle, mentions, slash commands and the bubble
+menu are loaded through dynamic `import()`, so the bundler splits them out of
+the base editor chunk when an editor does not use them.
 
 ### Toolbar
 
@@ -251,6 +255,42 @@ YouTube embeds ask for a title, which screen readers announce for the frame; it
 falls back to "YouTube video". The saved iframe carries only `src`, `width`,
 `height`, `title`, `class` and `allowfullscreen`.
 
+### Optional features
+
+Three features need packages that most apps never use, so they are not
+installed with the editor:
+
+| Feature     | Prop                | Packages                                                       | Bundle cost |
+| ----------- | ------------------- | -------------------------------------------------------------- | ----------- |
+| Tables      | `tables`            | `@tiptap/extension-table`                                      | ~5 KB gzip  |
+| Markdown    | `output="markdown"` | `tiptap-markdown`                                              | ~58 KB gzip |
+| Drag handle | `dragHandle`        | `@tiptap/extension-drag-handle` and its Yjs peers (6 packages) | ~48 KB gzip |
+
+Install the ones you need with the CLI that ships with the editor. Run it from
+the root of the app and tick the features:
+
+```bash
+npx @sv5ui/editor add
+```
+
+Or name them, which also works in CI:
+
+```bash
+npx @sv5ui/editor add tables markdown drag-handle
+npx @sv5ui/editor add --all
+npx @sv5ui/editor list     # what is installed
+```
+
+The CLI picks the package manager from the lockfile (`--pm` overrides it) and
+installs the Tiptap packages at the exact version the editor runs on, so the
+app keeps a single Tiptap and ProseMirror. `--dry-run` prints the command
+without running it. Run `add` again after upgrading `@sv5ui/editor` to bring
+the feature packages in line.
+
+When a feature is turned on but its packages are missing, the editor skips it,
+logs the command that installs it, and still mounts. Markdown output then falls
+back to HTML.
+
 ### Output formats
 
 `output` decides the type of `value` and of `onValueChange`'s argument:
@@ -264,6 +304,8 @@ falls back to "YouTube video". The saved iframe carries only `src`, `width`,
 `output` is read once, when the editor mounts. To switch formats on a live
 editor, re-key it with `{#key output}`. In markdown, raw HTML is escaped on
 output and stripped on input unless you set `markdownAllowHtml`.
+
+Markdown needs `tiptap-markdown`: run `npx @sv5ui/editor add markdown`.
 
 `api.getValue(format)` reads the content as HTML or JSON whatever `output` is. Markdown needs `output="markdown"`, since that is what loads the markdown extension; otherwise `getValue('markdown')` returns HTML.
 
@@ -417,6 +459,13 @@ move:
 
 3. Add the theme import from [Quick start](#quick-start).
 
+4. If the app uses `tables`, `dragHandle` or `output="markdown"`, install
+   their packages again through the CLI, at the version the editor runs on:
+
+    ```bash
+    npx @sv5ui/editor add tables drag-handle markdown
+    ```
+
 Props, events, snippets, `ui` slots, exported types, the `defineConfig` key
 `editor` and the `sv5ui-editor-*` class names are unchanged.
 
@@ -436,12 +485,19 @@ instead.
 **Changing `output` does nothing.** It is read once at mount. Wrap the editor
 in `{#key output}`.
 
+**The console says a feature "did not load and is skipped".** Its packages
+are not installed. Run the `npx @sv5ui/editor add` command from the message.
+
 ## Tiptap versions
 
 Tiptap is a regular dependency with a caret range, so patch and minor releases
 reach the app through its lockfile. A scheduled CI job runs the type check and
 the editor tests against the latest Tiptap every week, so a breaking upstream
 release shows up before it reaches a published version.
+
+The optional feature packages live in the app, not in the editor. After
+upgrading `@sv5ui/editor`, run `npx @sv5ui/editor add` again so they match its
+Tiptap version.
 
 ## Contributing
 

@@ -6,12 +6,8 @@ import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import TextAlign from '@tiptap/extension-text-align'
 import Typography from '@tiptap/extension-typography'
 import Image from '@tiptap/extension-image'
-import Mention from '@tiptap/extension-mention'
 import Youtube from '@tiptap/extension-youtube'
-import { DragHandle } from '@tiptap/extension-drag-handle'
-import type { SuggestionOptions } from '@tiptap/suggestion'
-import type { SlashCommand } from './editor.types.js'
-import { buildSlashExtension } from './editor.slash.svelte.js'
+import type { MentionItem, SlashCommand } from './editor.types.js'
 
 export type ImageFileDropHandler = (files: File[], position?: number) => void
 
@@ -77,12 +73,13 @@ interface BuildExtensionsOptions {
     tables?: boolean
     markdown?: boolean
     markdownAllowHtml?: boolean
-    mentionSuggestion?: Omit<SuggestionOptions, 'editor'>
+    onMention?: (query: string) => Promise<MentionItem[]>
     mentionTrigger?: string
     slashCommands?: SlashCommand[]
     slashTrigger?: string
     youtube?: boolean
     dragHandle?: boolean
+    bubbleMenuElement?: HTMLElement
     onImageFiles?: ImageFileDropHandler
     extra?: AnyExtension[]
 }
@@ -119,39 +116,101 @@ function buildImageExt(): AnyExtension {
     })
 }
 
-async function buildTableExts(): Promise<AnyExtension[]> {
-    const { Table, TableRow, TableCell, TableHeader } = await import('@tiptap/extension-table')
-    return [
-        Table.configure({
-            resizable: true,
-            HTMLAttributes: { class: 'sv5ui-editor-table' }
-        }),
-        TableRow,
-        TableHeader,
-        TableCell
-    ]
-}
-
-async function buildMarkdownExt(allowHtml: boolean): Promise<AnyExtension> {
-    const { Markdown } = await import('tiptap-markdown')
-    return Markdown.configure({
-        html: allowHtml,
-        tightLists: true,
-        bulletListMarker: '-',
-        linkify: true,
-        breaks: true,
-        transformPastedText: true,
-        transformCopiedText: false
+async function buildMentionExt(
+    onQuery: (query: string) => Promise<MentionItem[]>,
+    trigger: string
+): Promise<AnyExtension> {
+    const [{ default: Mention }, { buildMentionSuggestion }] = await Promise.all([
+        import('@tiptap/extension-mention'),
+        import('./editor.suggestion.js')
+    ])
+    return Mention.configure({
+        HTMLAttributes: { class: 'sv5ui-editor-mention' },
+        suggestion: { char: trigger, ...buildMentionSuggestion({ onQuery }) }
     })
 }
 
-function buildMentionExt(
-    suggestion: Omit<SuggestionOptions, 'editor'>,
-    trigger: string
-): AnyExtension {
-    return Mention.configure({
-        HTMLAttributes: { class: 'sv5ui-editor-mention' },
-        suggestion: { char: trigger, ...suggestion }
+async function buildSlashExt(commands: SlashCommand[], trigger: string): Promise<AnyExtension> {
+    const { buildSlashExtension } = await import('./editor.slash.svelte.js')
+    return buildSlashExtension(commands, trigger)
+}
+
+async function buildBubbleMenuExt(element: HTMLElement): Promise<AnyExtension> {
+    const { default: BubbleMenu } = await import('@tiptap/extension-bubble-menu')
+    return BubbleMenu.configure({ element, options: { placement: 'top' } })
+}
+
+export type OptionalFeature = 'tables' | 'markdown' | 'drag-handle'
+
+export async function loadOptionalFeature(
+    feature: OptionalFeature,
+    load: () => Promise<AnyExtension[]>
+): Promise<AnyExtension[]> {
+    try {
+        return await load()
+    } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error(
+            `[Editor] the ${feature} feature did not load and is skipped. If its packages are missing, run: npx @sv5ui/editor add ${feature}`,
+            error
+        )
+        return []
+    }
+}
+
+function buildTableExts(): Promise<AnyExtension[]> {
+    return loadOptionalFeature('tables', async () => {
+        const { Table, TableRow, TableCell, TableHeader } = await import('@tiptap/extension-table')
+        return [
+            Table.configure({
+                resizable: true,
+                HTMLAttributes: { class: 'sv5ui-editor-table' }
+            }),
+            TableRow,
+            TableHeader,
+            TableCell
+        ]
+    })
+}
+
+function buildMarkdownExt(allowHtml: boolean): Promise<AnyExtension[]> {
+    return loadOptionalFeature('markdown', async () => {
+        const { Markdown } = await import('tiptap-markdown')
+        return [
+            Markdown.configure({
+                html: allowHtml,
+                tightLists: true,
+                bulletListMarker: '-',
+                linkify: true,
+                breaks: true,
+                transformPastedText: true,
+                transformCopiedText: false
+            })
+        ]
+    })
+}
+
+const GRIP_VERTICAL_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>'
+
+function renderDragHandle(): HTMLElement {
+    const handle = document.createElement('div')
+    handle.setAttribute('data-editor-drag-handle', '')
+    handle.setAttribute('aria-label', 'Drag to reorder')
+    handle.className = [
+        'inline-flex size-6 items-center justify-center',
+        'rounded text-on-surface-variant/70',
+        'hover:bg-surface-container-high hover:text-on-surface',
+        'cursor-grab active:cursor-grabbing select-none transition-colors'
+    ].join(' ')
+    handle.innerHTML = GRIP_VERTICAL_SVG
+    return handle
+}
+
+function buildDragHandleExt(): Promise<AnyExtension[]> {
+    return loadOptionalFeature('drag-handle', async () => {
+        const { DragHandle } = await import('@tiptap/extension-drag-handle')
+        return [DragHandle.configure({ render: renderDragHandle })]
     })
 }
 
@@ -202,27 +261,6 @@ function buildYoutubeExt(): AnyExtension {
     })
 }
 
-const GRIP_VERTICAL_SVG =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>'
-
-function buildDragHandleExt(): AnyExtension {
-    return DragHandle.configure({
-        render() {
-            const handle = document.createElement('div')
-            handle.setAttribute('data-editor-drag-handle', '')
-            handle.setAttribute('aria-label', 'Drag to reorder')
-            handle.className = [
-                'inline-flex size-6 items-center justify-center',
-                'rounded text-on-surface-variant/70',
-                'hover:bg-surface-container-high hover:text-on-surface',
-                'cursor-grab active:cursor-grabbing select-none transition-colors'
-            ].join(' ')
-            handle.innerHTML = GRIP_VERTICAL_SVG
-            return handle
-        }
-    })
-}
-
 type OptionalBuilderResult = AnyExtension | AnyExtension[] | Promise<AnyExtension | AnyExtension[]>
 type OptionalBuilder = (o: BuildExtensionsOptions) => OptionalBuilderResult | null
 
@@ -233,12 +271,12 @@ const OPTIONAL_BUILDERS: OptionalBuilder[] = [
     (o) => (o.tables ? buildTableExts() : null),
     (o) => (o.youtube ? buildYoutubeExt() : null),
     (o) => (o.markdown ? buildMarkdownExt(o.markdownAllowHtml ?? false) : null),
-    (o) =>
-        o.mentionSuggestion ? buildMentionExt(o.mentionSuggestion, o.mentionTrigger ?? '@') : null,
+    (o) => (o.onMention ? buildMentionExt(o.onMention, o.mentionTrigger ?? '@') : null),
     (o) =>
         o.slashCommands && o.slashCommands.length > 0
-            ? buildSlashExtension(o.slashCommands, o.slashTrigger ?? '/')
+            ? buildSlashExt(o.slashCommands, o.slashTrigger ?? '/')
             : null,
+    (o) => (o.bubbleMenuElement ? buildBubbleMenuExt(o.bubbleMenuElement) : null),
     (o) => (o.dragHandle ? buildDragHandleExt() : null)
 ]
 

@@ -37,7 +37,7 @@ export default defineConfig(
         }
     },
     {
-        files: ['scripts/**/*.js'],
+        files: ['scripts/**/*.js', 'bin/**/*.js'],
 
         rules: {
             'no-console': 'off'

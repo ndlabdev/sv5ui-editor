@@ -4,7 +4,7 @@ import { page } from 'vitest/browser'
 import { createRawSnippet, getAllContexts, mount, unmount } from 'svelte'
 import { FormField } from 'sv5ui'
 import Editor from './Editor.svelte'
-import { buildDefaultSlashCommands } from './editor.slash.svelte.js'
+import { buildDefaultSlashCommands } from './editor.slash-commands.js'
 import type { EditorApi } from './editor.types.js'
 
 describe('Editor', () => {
@@ -1130,6 +1130,25 @@ describe('Editor', () => {
             await vi.waitFor(() => {
                 expect(container.querySelector('.ProseMirror')).not.toBeNull()
             })
+        })
+
+        it.each([
+            ['mentions', { onMention: async () => [] }],
+            ['slash commands', { slash: true }],
+            ['the bubble menu', { bubbleMenu: true }]
+        ])('loads %s on demand', async (_name, props) => {
+            let api: EditorApi | undefined
+            const { container } = render(Editor, {
+                ...props,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            expect(container.querySelector('.ProseMirror')).toBeNull()
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
         })
     })
 

@@ -6,14 +6,12 @@
 
 <script lang="ts">
     import { Editor, type AnyExtension } from '@tiptap/core'
-    import BubbleMenuExt from '@tiptap/extension-bubble-menu'
     import { untrack } from 'svelte'
     import { editorVariants, editorDefaults } from './editor.variants.js'
     import { Icon, Tooltip, getComponentConfig, useFormField, useFormFieldEmit } from 'sv5ui'
     import { TOOLBAR_ACTIONS, DEFAULT_TOOLBAR, type ToolbarActionDef } from './editor.toolbar.js'
     import { buildExtensions, YOUTUBE_FALLBACK_TITLE } from './editor.extensions.js'
-    import { buildMentionSuggestion } from './editor.suggestion.js'
-    import { buildDefaultSlashCommands } from './editor.slash.svelte.js'
+    import { buildDefaultSlashCommands } from './editor.slash-commands.js'
     import { registerEditorHost } from './editor.host.js'
     import type {
         EditorApi,
@@ -236,24 +234,11 @@
             markdown: resolvedOutput === 'markdown',
             markdownAllowHtml,
             mentionTrigger,
-            mentionSuggestion: onMention
-                ? buildMentionSuggestion({ onQuery: onMention })
-                : undefined,
+            onMention,
             slashCommands: resolveSlashCommands(),
             slashTrigger,
-            extra: [
-                ...(extraExtensions ?? []),
-                ...(bubbleMenu && bubbleElement
-                    ? [
-                          BubbleMenuExt.configure({
-                              element: bubbleElement,
-                              options: {
-                                  placement: 'top'
-                              }
-                          })
-                      ]
-                    : [])
-            ]
+            bubbleMenuElement: bubbleMenu && bubbleElement ? bubbleElement : undefined,
+            extra: extraExtensions
         })
     }
 

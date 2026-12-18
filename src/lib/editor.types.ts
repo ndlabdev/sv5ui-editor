@@ -314,6 +314,10 @@ export interface EditorProps extends Omit<
      * Read once when the editor mounts (it also decides whether the Markdown
      * extension is loaded). Changing it on an existing editor has no effect —
      * re-key the component (e.g. `{#key output}`) to switch formats.
+     *
+     * `'markdown'` needs `tiptap-markdown` in the app: run
+     * `npx @sv5ui/editor add markdown`. Without it the editor logs that
+     * command and serializes HTML.
      * @default 'html'
      */
     output?: EditorOutput
@@ -437,6 +441,10 @@ export interface EditorProps extends Omit<
     /**
      * Enable tables. Adds the `table` toolbar action which opens a
      * dimension picker (rows × columns) and inserts a new table.
+     *
+     * Needs `@tiptap/extension-table` in the app: run
+     * `npx @sv5ui/editor add tables`. Without it the feature is skipped and
+     * the editor logs that command.
      * @default false
      */
     tables?: boolean
@@ -485,6 +493,10 @@ export interface EditorProps extends Omit<
     /**
      * Show a drag handle on the left side of each block when hovered. Lets
      * users reorder paragraphs, headings, lists, tables, etc. by drag-and-drop.
+     *
+     * Needs `@tiptap/extension-drag-handle` and its Yjs peers in the app: run
+     * `npx @sv5ui/editor add drag-handle`. Without them the feature is skipped
+     * and the editor logs that command.
      * @default false
      */
     dragHandle?: boolean

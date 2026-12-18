@@ -20,9 +20,19 @@
  * import them from `@sv5ui/editor/tiptap` and `@sv5ui/editor/tiptap/pm/*`, so
  * they run on the same Tiptap and ProseMirror instance as the editor.
  *
- * Tables (`tables`) and markdown output (`output="markdown"`) load on demand
- * through dynamic `import()`, so the bundler splits them out of the base
- * editor chunk when they are not used.
+ * Tables (`tables`), markdown output (`output="markdown"`) and the drag handle
+ * (`dragHandle`) are optional. Their packages are not installed with the
+ * editor; add the ones you use with the bundled CLI, which picks versions that
+ * match the editor's Tiptap:
+ *
+ * ```bash
+ * npx @sv5ui/editor add tables markdown drag-handle
+ * ```
+ *
+ * Without its packages a feature is skipped and the editor logs the command to
+ * run. Optional features, mentions, slash commands and the bubble menu load on
+ * demand through dynamic `import()`, so the bundler splits them out of the
+ * base editor chunk when they are not used.
  *
  * ## Usage
  *
@@ -40,7 +50,7 @@
  */
 
 export { default as Editor } from './Editor.svelte'
-export { buildDefaultSlashCommands } from './editor.slash.svelte.js'
+export { buildDefaultSlashCommands } from './editor.slash-commands.js'
 export type {
     EditorProps,
     EditorApi,
