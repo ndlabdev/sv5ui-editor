@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { basicCode } from './snippets.js'
     import { Tabs } from 'sv5ui'
     import { Editor, type EditorJSON } from '$lib/index.js'
     import DemoSection from './DemoSection.svelte'
@@ -25,15 +26,6 @@
         { label: 'JSON', value: 'json', icon: 'lucide:braces' },
         { label: 'Markdown', value: 'markdown', icon: 'lucide:file-text' }
     ]
-
-    const scriptClose = '</' + 'script>'
-    const basicCode = `<script lang="ts">
-    import { Editor } from '@sv5ui/editor'
-
-    let value = $state('<p>Hello!</p>')
-${scriptClose}
-
-<Editor bind:value placeholder="Write something…" />`
 </script>
 
 <DemoSection

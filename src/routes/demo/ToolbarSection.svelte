@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { pickedCode, slotCode } from './snippets.js'
     import { Button } from 'sv5ui'
     import { Editor, type EditorApi, type ToolbarAction } from '$lib/index.js'
     import DemoSection from './DemoSection.svelte'
@@ -27,23 +28,6 @@
         { action: 'bulletList', icon: 'lucide:list', label: 'Bullet list' },
         { action: 'blockquote', icon: 'lucide:quote', label: 'Quote' }
     ]
-
-    const pickedCode = `<Editor
-    bind:value
-    toolbar={['bold', 'italic', 'underline', '|', 'h2', 'h3', '|', 'link', 'unlink', '|', 'alignLeft', 'alignCenter', 'alignRight', '|', 'clearFormatting']}
-/>`
-
-    const slotCode = `<Editor bind:value>
-    {#snippet toolbarSlot({ state, api })}
-        <Button
-            icon="lucide:bold"
-            aria-label="Bold"
-            aria-pressed={state.active.bold}
-            variant={state.active.bold ? 'soft' : 'ghost'}
-            onclick={() => api.run('bold')}
-        />
-    {/snippet}
-</Editor>`
 </script>
 
 <DemoSection

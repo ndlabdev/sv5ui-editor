@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { extendedCode, mentionCode } from './snippets.js'
     import { Kbd } from 'sv5ui'
     import { Editor, buildDefaultSlashCommands, type SlashCommand } from '$lib/index.js'
     import DemoSection from './DemoSection.svelte'
@@ -32,26 +33,6 @@
                 editor.chain().focus().insertContent('<p>Best regards,<br>The sv5ui team</p>').run()
         }
     ]
-
-    const extendedCode = `import { buildDefaultSlashCommands, type SlashCommand } from '@sv5ui/editor'
-
-const slashCommands: SlashCommand[] = [
-    ...buildDefaultSlashCommands({ tables: true }),
-    {
-        id: 'today',
-        label: "Today's date",
-        icon: 'lucide:calendar',
-        keywords: ['date'],
-        run: ({ editor }) => editor.chain().focus().insertContent(new Date().toLocaleDateString()).run()
-    }
-]`
-
-    const mentionCode = `async function findPeople(query: string): Promise<MentionItem[]> {
-    const res = await fetch(\`/api/people?q=\${encodeURIComponent(query)}\`)
-    return res.json()
-}
-
-<Editor bind:value onMention={findPeople} />`
 </script>
 
 <DemoSection

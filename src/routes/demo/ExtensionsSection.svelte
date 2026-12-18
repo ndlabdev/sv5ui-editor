@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { extensionCode as code } from './snippets.js'
     import { Editor } from '$lib/index.js'
     import { Extension } from '$lib/tiptap/index.js'
     import { Plugin, PluginKey } from '$lib/tiptap/pm/state.js'
@@ -37,19 +38,6 @@
     let value = $state(
         '<p>TODO: write the release notes. Every TODO in this editor is highlighted.</p>'
     )
-
-    const code = `import { Extension } from '@sv5ui/editor/tiptap'
-import { Plugin, PluginKey } from '@sv5ui/editor/tiptap/pm/state'
-import { Decoration, DecorationSet } from '@sv5ui/editor/tiptap/pm/view'
-
-const TodoHighlight = Extension.create({
-    name: 'todoHighlight',
-    addProseMirrorPlugins() {
-        return [new Plugin({ key: new PluginKey('todoHighlight'), props: { decorations } })]
-    }
-})
-
-<Editor bind:value extensions={[TodoHighlight]} />`
 </script>
 
 <DemoSection

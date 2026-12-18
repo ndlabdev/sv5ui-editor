@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { uploadCode, cropCode } from './snippets.js'
     import { Alert, Select, Switch } from 'sv5ui'
     import { Editor, type EditorImageCropOptions } from '$lib/index.js'
     import DemoSection from './DemoSection.svelte'
@@ -57,26 +58,6 @@
         { label: 'Landscape 16:9, WebP, max 1600 px', value: 'wide' },
         { label: 'Avatar, circle, 256 px', value: 'avatar' }
     ]
-
-    const uploadCode = `<Editor
-    bind:value
-    image
-    onImageUpload={async (file) => {
-        const body = new FormData()
-        body.append('file', file)
-        const res = await fetch('/api/upload', { method: 'POST', body })
-        if (!res.ok) throw new Error('Upload failed')
-        return (await res.json()).url
-    }}
-    onImageUploadError={(error) => (message = String(error))}
-/>`
-
-    const cropCode = `<Editor
-    bind:value
-    image
-    imageCrop={{ aspect: 16 / 9, output: { type: 'image/webp', quality: 0.85, maxWidth: 1600 } }}
-    onImageUpload={upload}
-/>`
 </script>
 
 <DemoSection

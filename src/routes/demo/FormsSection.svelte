@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formCode } from './snippets.js'
     import * as v from 'valibot'
     import { Alert, Button, Form, FormField, Input, type FormSubmitEvent } from 'sv5ui'
     import { Editor } from '$lib/index.js'
@@ -40,17 +41,6 @@
         article = initial()
         saved = null
     }
-
-    const formCode = `const schema = v.object({
-    title: v.pipe(v.string(), v.trim(), v.minLength(5, 'Use at least 5 characters.')),
-    body: v.pipe(v.string(), v.check((html) => plainText(html).length >= 30, 'Write at least 30 characters.'))
-})
-
-<Form {schema} state={article} onsubmit={save}>
-    <FormField name="body" label="Body" required>
-        <Editor bind:value={article.body} maxLength={600} />
-    </FormField>
-</Form>`
 </script>
 
 <DemoSection
