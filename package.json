@@ -1,6 +1,6 @@
 {
     "name": "@sv5ui/editor",
-    "version": "1.0.0-rc.1",
+    "version": "1.0.0-rc.2",
     "description": "Rich text editor for sv5ui, built on Tiptap 3",
     "license": "MIT",
     "author": "ndlabdev",

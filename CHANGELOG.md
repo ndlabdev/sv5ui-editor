@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-18
+
 ### Fixed
 
 - The Editor is one textbox with an accessible name. Inside a `FormField` the label names it and focuses it when clicked, `aria-label`, `aria-labelledby` and `aria-describedby` on `<Editor>` reach the editable element instead of the root, and the readonly, disabled and invalid states sit on that same element. ([#3](https://github.com/ndlabdev/sv5ui-editor/issues/3))
@@ -29,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@sv5ui/editor/theme.css` registers the editor's classes with Tailwind.
 - `valibot` is a dependency, so the link, image and YouTube dialogs no longer depend on the app installing it.
 
-[Unreleased]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/ndlabdev/sv5ui-editor/releases/tag/v1.0.0-rc.1
