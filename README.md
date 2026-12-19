@@ -313,8 +313,9 @@ Markdown needs `tiptap-markdown`: run `npx @sv5ui/editor add markdown`.
 `api.getValue(format)` reads the content as HTML or JSON whatever `output` is. Markdown needs `output="markdown"`, since that is what loads the markdown extension; otherwise `getValue('markdown')` returns HTML.
 
 > [!IMPORTANT]
-> The editor schema drops unknown tags, attributes and event handlers, but the
-> output is not sanitized. Run the HTML through a sanitizer such as DOMPurify
+> The editor schema drops unknown tags, attributes and event handlers, links
+> keep only safe protocols, and images keep only `http(s)`, relative and raster
+> `data:image/*` sources, from any route. The output is still not sanitized. Run the HTML through a sanitizer such as DOMPurify
 > before rendering it as raw markup anywhere else.
 
 ### Forms
