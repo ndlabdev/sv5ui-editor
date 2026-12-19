@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { createRawSnippet, getAllContexts, mount, unmount } from 'svelte'
 import { FormField } from 'sv5ui'
 import StarterKit from '@tiptap/starter-kit'
@@ -644,6 +644,104 @@ describe('Editor', () => {
                 },
                 { timeout: 1500 }
             )
+        })
+
+        describe('keyboard', () => {
+            const picker = (container: Element) =>
+                container.querySelector('[data-editor-table-picker]') as HTMLElement | null
+            const tableShape = (container: Element) => {
+                const rows = container.querySelectorAll('.ProseMirror table tr')
+                return {
+                    tables: container.querySelectorAll('.ProseMirror table').length,
+                    rows: rows.length,
+                    cols: rows[0]?.children.length ?? 0
+                }
+            }
+
+            async function openWithKeyboard() {
+                const { container } = render(Editor, { tables: true, toolbar: ['table'] })
+                let button: HTMLButtonElement | null = null
+                await vi.waitFor(() => {
+                    button = container.querySelector('button[data-action="table"]')
+                    expect(button?.disabled).toBe(false)
+                    expect(getProseMirror(container)).not.toBeNull()
+                })
+                button!.focus()
+                await userEvent.keyboard('{Enter}')
+                await vi.waitFor(() =>
+                    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+                        'Insert 1×1 table'
+                    )
+                )
+                return { container, button: button! }
+            }
+
+            it('moves focus to the 1×1 cell and keeps one tab stop', async () => {
+                const { container } = await openWithKeyboard()
+                const stops = picker(container)!.querySelectorAll('[tabindex="0"]')
+                expect(stops).toHaveLength(1)
+                expect(stops[0]).toBe(document.activeElement)
+            })
+
+            it('moves the size with arrow keys and inserts it with Enter', async () => {
+                const { container } = await openWithKeyboard()
+                await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}')
+                expect(document.activeElement?.getAttribute('aria-label')).toBe('Insert 2×3 table')
+                expect(picker(container)!.textContent).toContain('2 × 3')
+                expect(picker(container)!.querySelectorAll('.bg-primary')).toHaveLength(6)
+                await userEvent.keyboard('{Enter}')
+                await vi.waitFor(() =>
+                    expect(tableShape(container)).toEqual({ tables: 1, rows: 2, cols: 3 })
+                )
+                expect(picker(container)).toBeNull()
+            })
+
+            it('inserts with Space', async () => {
+                const { container } = await openWithKeyboard()
+                await userEvent.keyboard('{ArrowDown} ')
+                await vi.waitFor(() =>
+                    expect(tableShape(container)).toEqual({ tables: 1, rows: 2, cols: 1 })
+                )
+            })
+
+            it('reaches 8×8 with End and PageDown and stops at the edge', async () => {
+                const { container } = await openWithKeyboard()
+                await userEvent.keyboard('{End}{PageDown}{ArrowRight}{ArrowDown}')
+                expect(document.activeElement?.getAttribute('aria-label')).toBe('Insert 8×8 table')
+                await userEvent.keyboard('{Enter}')
+                await vi.waitFor(() =>
+                    expect(tableShape(container)).toEqual({ tables: 1, rows: 8, cols: 8 })
+                )
+            })
+
+            it('closes on Escape and returns focus to the table button', async () => {
+                const { container, button } = await openWithKeyboard()
+                await userEvent.keyboard('{ArrowRight}{Escape}')
+                await vi.waitFor(() => expect(picker(container)).toBeNull())
+                expect(document.activeElement).toBe(button)
+                expect(button.getAttribute('aria-expanded')).toBe('false')
+                expect(tableShape(container).tables).toBe(0)
+            })
+
+            it('closes when focus leaves with Tab', async () => {
+                const { container } = await openWithKeyboard()
+                await userEvent.keyboard('{Tab}')
+                await vi.waitFor(() => expect(picker(container)).toBeNull())
+                expect(tableShape(container).tables).toBe(0)
+            })
+
+            it('inserts one table on a mouse click', async () => {
+                const { container } = await openWithKeyboard()
+                const cell = picker(container)!.querySelector(
+                    'button[aria-label="Insert 3×2 table"]'
+                ) as HTMLButtonElement
+                await userEvent.hover(cell)
+                expect(picker(container)!.textContent).toContain('3 × 2')
+                await userEvent.click(cell)
+                await vi.waitFor(() =>
+                    expect(tableShape(container)).toEqual({ tables: 1, rows: 3, cols: 2 })
+                )
+            })
         })
 
         it('insertTable command actually inserts a table when tables={true}', async () => {
