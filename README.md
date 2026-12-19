@@ -315,6 +315,12 @@ into a value the app stores as markdown.
 editor, re-key it with `{#key output}`. In markdown, raw HTML is escaped on
 output and stripped on input unless you set `markdownAllowHtml`.
 
+With `output="json"`, load new content by assigning a new document to `value`
+(or calling `api.setValue`). Changing the bound document in place, such as
+`value.content[0] = ...`, is not picked up: the editor only compares the
+document when `value` changes identity, which keeps typing fast in long
+documents.
+
 Markdown needs `tiptap-markdown`: run `npx @sv5ui/editor add markdown`.
 
 `api.getValue(format)` reads the content as HTML or JSON whatever `output` is. Markdown needs `output="markdown"`, since that is what loads the markdown extension; otherwise `getValue('markdown')` returns HTML.

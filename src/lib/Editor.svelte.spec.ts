@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
-import { createRawSnippet, getAllContexts, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, getAllContexts, mount, unmount } from 'svelte'
 import { FormField } from 'sv5ui'
 import StarterKit from '@tiptap/starter-kit'
 import Editor from './Editor.svelte'
 import { buildDefaultSlashCommands } from './editor.slash-commands.js'
-import type { EditorApi } from './editor.types.js'
+import type { EditorApi, EditorJSON } from './editor.types.js'
 
 describe('Editor', () => {
     const getRoot = (container: Element) => container.firstElementChild as HTMLElement
@@ -2155,5 +2155,91 @@ describe('unsafe image sources', () => {
         api.insert({ type: 'image', attrs: { src: unsafe[0] } })
         api.editor!.commands.undo()
         expect(imageSources(api)).toEqual([])
+    })
+})
+
+describe('bound value', () => {
+    const paragraph = (text: string): EditorJSON => ({
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
+    })
+
+    const textOf = (value: unknown): string | undefined =>
+        (value as EditorJSON).content?.[0]?.content?.[0]?.text as string | undefined
+
+    async function focusEnd(api: EditorApi) {
+        api.focus('end')
+        await vi.waitFor(() => expect(api.editor?.isFocused).toBe(true))
+    }
+
+    async function mountBound(output: 'html' | 'json', initial: string | EditorJSON) {
+        let api: EditorApi | undefined
+        const bound = $state<{ value: string | EditorJSON | undefined }>({ value: initial })
+        const { container } = render(Editor, {
+            output,
+            get value() {
+                return bound.value
+            },
+            set value(next) {
+                bound.value = next
+            },
+            get api() {
+                return api
+            },
+            set api(next) {
+                api = next
+            }
+        })
+        await vi.waitFor(() => expect(api?.editor).toBeTruthy())
+        const text = () => container.querySelector('.ProseMirror')?.textContent
+        return { bound, api: api!, text }
+    }
+
+    it('serializes a JSON document once per keystroke', async () => {
+        const { bound, api } = await mountBound('json', paragraph('one'))
+        await focusEnd(api)
+        const getJSON = vi.spyOn(api.editor!, 'getJSON')
+        const stringify = vi.spyOn(JSON, 'stringify')
+        await userEvent.keyboard('abc')
+        await vi.waitFor(() => expect(textOf(bound.value)).toBe('oneabc'))
+        const calls = {
+            getJSON: getJSON.mock.calls.length,
+            documentStringify: stringify.mock.calls.filter(
+                ([input]) => (input as { type?: unknown } | null)?.type === 'doc'
+            ).length
+        }
+        getJSON.mockRestore()
+        stringify.mockRestore()
+        expect(calls).toEqual({ getJSON: 3, documentStringify: 0 })
+    })
+
+    it('loads a JSON document assigned from outside', async () => {
+        const { bound, api, text } = await mountBound('json', paragraph('one'))
+        await focusEnd(api)
+        await userEvent.keyboard('x')
+        await vi.waitFor(() => expect(textOf(bound.value)).toBe('onex'))
+        bound.value = paragraph('replaced')
+        await vi.waitFor(() => expect(text()).toBe('replaced'))
+        bound.value = paragraph('again')
+        await vi.waitFor(() => expect(text()).toBe('again'))
+    })
+
+    it('keeps the JSON document it emitted after api.setValue', async () => {
+        const { bound, api, text } = await mountBound('json', paragraph('one'))
+        api.setValue(paragraph('set'))
+        flushSync()
+        expect(text()).toBe('set')
+        expect(textOf(bound.value)).toBe('set')
+        bound.value = paragraph('outside')
+        await vi.waitFor(() => expect(text()).toBe('outside'))
+    })
+
+    it('loads an HTML string assigned from outside', async () => {
+        const { bound, api, text } = await mountBound('html', '<p>one</p>')
+        await focusEnd(api)
+        await userEvent.keyboard('x')
+        await vi.waitFor(() => expect(bound.value).toBe('<p>onex</p>'))
+        bound.value = '<p>replaced</p>'
+        await vi.waitFor(() => expect(text()).toBe('replaced'))
     })
 })

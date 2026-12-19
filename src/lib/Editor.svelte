@@ -258,6 +258,11 @@
     let suppressUpdate = false
     let lastEmitted: string | EditorJSON | undefined
 
+    function publish(serialized: string | EditorJSON): void {
+        value = serialized
+        lastEmitted = untrack(() => value)
+    }
+
     $effect(() => {
         if (!contentElement) return
 
@@ -287,8 +292,7 @@
                     syncState(e)
                     if (suppressUpdate || !canSerialize(e)) return
                     const serialized = serialize(e)
-                    lastEmitted = serialized
-                    value = serialized
+                    publish(serialized)
                     emit.onInput()
                     onValueChange?.(serialized)
                 },
@@ -362,7 +366,7 @@
     $effect(() => {
         if (!editor) return
         if (value === undefined) return
-        if (typeof value === 'string' && value === lastEmitted) return
+        if (value === lastEmitted) return
         const current = serialize(editor)
         if (isContentEqual(current, value)) return
         suppressUpdate = true
@@ -401,9 +405,7 @@
             suppressUpdate = true
             editor.commands.setContent(next as string | EditorJSON, { emitUpdate: false })
             suppressUpdate = false
-            const serialized = serialize(editor)
-            lastEmitted = serialized
-            value = serialized
+            publish(serialize(editor))
             syncState(editor)
         },
         clear() {
