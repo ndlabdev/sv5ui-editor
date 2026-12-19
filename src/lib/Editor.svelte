@@ -27,6 +27,8 @@
     import EditorUrlPrompt from './EditorUrlPrompt.svelte'
     import type { UrlPromptResult } from './EditorUrlPrompt.svelte'
     import EditorImageCropDialog from './EditorImageCropDialog.svelte'
+    import EditorTablePicker from './EditorTablePicker.svelte'
+    import type { TableSize } from './editor.table-picker.js'
     import type { CroppedImage } from './EditorImageCropDialog.svelte'
     import {
         httpUrlSchema,
@@ -721,35 +723,20 @@
     }
 
     let tableMenuOpen = $state(false)
-    let tablePickerRows = $state(0)
-    let tablePickerCols = $state(0)
-    let tablePickerEl: HTMLDivElement | null = $state(null)
     let tableButtonEl: HTMLButtonElement | null = $state(null)
-    const TABLE_MAX_ROWS = 8
-    const TABLE_MAX_COLS = 8
 
-    function insertTable(rows: number, cols: number): void {
+    function insertTable({ rows, cols }: TableSize): void {
+        if (!tableMenuOpen) return
+        tableMenuOpen = false
         if (!editor?.schema.nodes.table) return
         editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
-        tableMenuOpen = false
-        tablePickerRows = 0
-        tablePickerCols = 0
     }
 
-    $effect(() => {
+    function closeTableMenu(restoreFocus: boolean): void {
         if (!tableMenuOpen) return
-        function onDocPointerDown(event: PointerEvent): void {
-            const target = event.target as Node | null
-            if (!target) return
-            if (tablePickerEl?.contains(target)) return
-            if (tableButtonEl?.contains(target)) return
-            tableMenuOpen = false
-            tablePickerRows = 0
-            tablePickerCols = 0
-        }
-        document.addEventListener('pointerdown', onDocPointerDown, true)
-        return () => document.removeEventListener('pointerdown', onDocPointerDown, true)
-    })
+        tableMenuOpen = false
+        if (restoreFocus) tableButtonEl?.focus()
+    }
 
     function runAction(def: ToolbarActionDef, id: ToolbarAction): void {
         if (!editor) return
@@ -794,53 +781,21 @@
                                     aria-expanded={tableMenuOpen}
                                     aria-haspopup="dialog"
                                     onclick={() => runAction(def, item)}
+                                    onkeydown={(event) => {
+                                        if (event.key !== 'Escape' || !tableMenuOpen) return
+                                        event.preventDefault()
+                                        event.stopPropagation()
+                                        closeTableMenu(true)
+                                    }}
                                 >
                                     <Icon name={def.icon} />
                                 </button>
                                 {#if tableMenuOpen}
-                                    <div
-                                        bind:this={tablePickerEl}
-                                        class="absolute top-full left-0 z-30 mt-1 w-max rounded-lg border border-outline-variant bg-surface p-2 shadow-md"
-                                        data-editor-table-picker
-                                        role="dialog"
-                                        aria-label="Insert table"
-                                    >
-                                        <div
-                                            class="mb-2 text-center text-xs text-on-surface-variant"
-                                        >
-                                            {tablePickerRows || 1} × {tablePickerCols || 1}
-                                        </div>
-                                        <div
-                                            class="grid grid-cols-8 gap-0.5"
-                                            role="presentation"
-                                            onmouseleave={() => {
-                                                tablePickerRows = 0
-                                                tablePickerCols = 0
-                                            }}
-                                        >
-                                            {#each Array.from({ length: TABLE_MAX_ROWS * TABLE_MAX_COLS }, (_v, i) => i) as idx (idx)}
-                                                {@const r = Math.floor(idx / TABLE_MAX_COLS) + 1}
-                                                {@const c = (idx % TABLE_MAX_COLS) + 1}
-                                                {@const on =
-                                                    r <= tablePickerRows && c <= tablePickerCols}
-                                                <button
-                                                    type="button"
-                                                    class="size-5 rounded border border-outline-variant {on
-                                                        ? 'border-primary bg-primary'
-                                                        : 'bg-surface-container hover:border-primary/50'}"
-                                                    aria-label={`Insert ${r}×${c} table`}
-                                                    onmouseenter={() => {
-                                                        tablePickerRows = r
-                                                        tablePickerCols = c
-                                                    }}
-                                                    onmousedown={(e) => {
-                                                        e.preventDefault()
-                                                        insertTable(r, c)
-                                                    }}
-                                                ></button>
-                                            {/each}
-                                        </div>
-                                    </div>
+                                    <EditorTablePicker
+                                        trigger={tableButtonEl}
+                                        onInsert={insertTable}
+                                        onClose={closeTableMenu}
+                                    />
                                 {/if}
                             </span>
                         </Tooltip>

@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `npx @sv5ui/editor add` installs the packages for optional features, from a checklist or by name (`tables`, `markdown`, `drag-handle`, `--all`). It detects the package manager from the lockfile and pins Tiptap packages to the version of the editor installed in the app. `npx @sv5ui/editor list` shows what is installed and flags Tiptap packages that no longer match the editor. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
 - A feature whose packages are missing is skipped with a console error that names the command to run, and the editor still mounts. The table button and table commands disappear or do nothing. A markdown editor stays read-only, so it never writes HTML into a markdown value. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
 
+### Fixed
+
+- The table size picker works with the keyboard. It takes focus when it opens and is a single tab stop: arrow keys change the size, Home and End jump within a row, Page Up and Page Down jump within a column, and Enter or Space inserts the table. Escape closes it and returns focus to the table button, and it also closes when focus leaves it. Each cell's name ("Insert 2×3 table") announces the size. Before, cells only reacted to the mouse and all 64 were in the tab order. ([#9](https://github.com/ndlabdev/sv5ui-editor/issues/9))
+
 ## [1.0.0-rc.2] - 2026-12-18
 
 ### Fixed
