@@ -3,8 +3,9 @@ import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import { createRawSnippet, getAllContexts, mount, unmount } from 'svelte'
 import { FormField } from 'sv5ui'
+import StarterKit from '@tiptap/starter-kit'
 import Editor from './Editor.svelte'
-import { buildDefaultSlashCommands } from './editor.slash.svelte.js'
+import { buildDefaultSlashCommands } from './editor.slash-commands.js'
 import type { EditorApi } from './editor.types.js'
 
 describe('Editor', () => {
@@ -1130,6 +1131,78 @@ describe('Editor', () => {
             await vi.waitFor(() => {
                 expect(container.querySelector('.ProseMirror')).not.toBeNull()
             })
+        })
+
+        it('drops the table button and ignores table commands without the table extension', async () => {
+            let api: EditorApi | undefined
+            const { container } = render(Editor, {
+                toolbar: ['bold', 'table'],
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
+            await vi.waitFor(() =>
+                expect(container.querySelector('button[data-action="table"]')).toBeNull()
+            )
+            expect(container.querySelector('button[data-action="bold"]')).not.toBeNull()
+            expect(() => api!.run('table')).not.toThrow()
+            const table = buildDefaultSlashCommands({ tables: true }).find((c) => c.id === 'table')
+            expect(() => table!.run({ editor: api!.editor! })).not.toThrow()
+            expect(container.querySelector('table')).toBeNull()
+        })
+
+        it('locks a markdown editor that has no markdown extension instead of writing html', async () => {
+            let api: EditorApi | undefined
+            let value: string | undefined = '# Title'
+            const onValueChange = vi.fn()
+            const { container } = render(Editor, {
+                output: 'markdown' as const,
+                extensionsOverride: [StarterKit],
+                onValueChange,
+                get value() {
+                    return value
+                },
+                set value(v: string | undefined) {
+                    value = v
+                },
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
+            await vi.waitFor(() =>
+                expect(getProseMirror(container)?.getAttribute('contenteditable')).toBe('false')
+            )
+            api!.setValue('changed')
+            api!.insert('more')
+            expect(value).toBe('# Title')
+            expect(onValueChange).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['mentions', { onMention: async () => [] }],
+            ['slash commands', { slash: true }],
+            ['the bubble menu', { bubbleMenu: true }]
+        ])('loads %s on demand', async (_name, props) => {
+            let api: EditorApi | undefined
+            const { container } = render(Editor, {
+                ...props,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            expect(container.querySelector('.ProseMirror')).toBeNull()
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
         })
     })
 

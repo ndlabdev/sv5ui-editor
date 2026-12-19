@@ -156,6 +156,7 @@ export const TOOLBAR_ACTIONS: Record<ToolbarAction, ToolbarActionDef> = {
         icon: 'lucide:table',
         label: 'Insert table',
         run: (ed) => {
+            if (!ed.schema.nodes.table) return
             ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
         }
     },
@@ -190,3 +191,17 @@ export const DEFAULT_TOOLBAR: (ToolbarAction | '|')[] = [
     'undo',
     'redo'
 ]
+
+export function withoutToolbarAction(
+    items: (ToolbarAction | '|')[],
+    action: ToolbarAction
+): (ToolbarAction | '|')[] {
+    const result: (ToolbarAction | '|')[] = []
+    for (const item of items) {
+        if (item === action) continue
+        if (item === '|' && (result.length === 0 || result.at(-1) === '|')) continue
+        result.push(item)
+    }
+    if (result.at(-1) === '|') result.pop()
+    return result
+}
