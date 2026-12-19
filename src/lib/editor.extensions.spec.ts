@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Extension } from '@tiptap/core'
-import { loadOptionalFeature } from './editor.extensions.js'
+import { loadOptionalFeature, withoutUnsafeImages } from './editor.extensions.js'
 
 describe('loadOptionalFeature', () => {
     it('returns the extensions a feature loads', async () => {
@@ -22,5 +22,41 @@ describe('loadOptionalFeature', () => {
             missing
         )
         error.mockRestore()
+    })
+})
+
+describe('withoutUnsafeImages', () => {
+    it('drops unsafe images at any depth and keeps the rest', () => {
+        const input = {
+            type: 'doc',
+            content: [
+                { type: 'image', attrs: { src: 'javascript:alert(1)' } },
+                { type: 'image', attrs: { src: 'https://example.com/a.png' } },
+                {
+                    type: 'blockquote',
+                    content: [
+                        { type: 'image', attrs: { src: 'data:image/svg+xml,<svg/>' } },
+                        { type: 'paragraph', content: [{ type: 'text', text: 'kept' }] }
+                    ]
+                },
+                { type: 'image' }
+            ]
+        }
+        expect(withoutUnsafeImages(input)).toEqual({
+            type: 'doc',
+            content: [
+                { type: 'image', attrs: { src: 'https://example.com/a.png' } },
+                {
+                    type: 'blockquote',
+                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'kept' }] }]
+                }
+            ]
+        })
+        expect(input.content).toHaveLength(4)
+    })
+
+    it('leaves strings and empty content alone', () => {
+        expect(withoutUnsafeImages('<p>html</p>')).toBe('<p>html</p>')
+        expect(withoutUnsafeImages(null)).toBeNull()
     })
 })
