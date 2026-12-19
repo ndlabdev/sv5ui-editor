@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `npx @sv5ui/editor add` installs the packages for optional features, from a checklist or by name (`tables`, `markdown`, `drag-handle`, `--all`). It detects the package manager from the lockfile and pins Tiptap packages to the version of the editor installed in the app. `npx @sv5ui/editor list` shows what is installed and flags Tiptap packages that no longer match the editor. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
 - A feature whose packages are missing is skipped with a console error that names the command to run, and the editor still mounts. The table button and table commands disappear or do nothing. A markdown editor stays read-only, so it never writes HTML into a markdown value. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
 
+### Fixed
+
+- The `sv5ui` peer range is `^2.12.0 || ^3.0.0-0`, so the sv5ui 3.0.0 release candidates install without a peer conflict. `^3.0.0` alone rejected them. ([#12](https://github.com/ndlabdev/sv5ui-editor/issues/12))
+
 ## [1.0.0-rc.2] - 2026-12-18
 
 ### Fixed
