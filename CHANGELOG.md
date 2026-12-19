@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Upgrade note:** tables, markdown output and the drag handle no longer install with the editor. Their packages (`@tiptap/extension-table`, `tiptap-markdown`, and `@tiptap/extension-drag-handle` with its Yjs peers) are optional peer dependencies, which takes about 15 MB off an install that does not use them. Apps that use `tables`, `output="markdown"` or `dragHandle` run `npx @sv5ui/editor add` once. Props and output are unchanged. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
 - The drag handle, mentions, slash commands and the bubble menu load on demand, like tables and markdown already did. An editor without them ships about 64 KB gzip less JavaScript; the drag handle alone pulled in Yjs for every app. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
+- Toolbar actions that cannot run, such as `undo` with no history, use `aria-disabled` instead of `disabled`, so keyboard and screen reader users can still reach them. Styles that target `disabled:` on `toolbarButton` should also target `aria-disabled:`. The whole toolbar still uses `disabled` when the editor is `disabled` or `readonly`. ([#10](https://github.com/ndlabdev/sv5ui-editor/issues/10))
 
 ### Added
 
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Images whose `src` is not `http(s)`, relative or a raster `data:image/*` URI are dropped wherever content enters the editor: the initial `value`, `api.setValue`, `api.insert`, paste, drop, and HTML or JSON alike. Before, only uploads were checked, so `<img src="javascript:...">` or an SVG data URI loaded through `value` or a paste stayed in the output. ([#8](https://github.com/ndlabdev/sv5ui-editor/issues/8))
 - The `sv5ui` peer range is `^2.12.0 || ^3.0.0-0`, so the sv5ui 3.0.0 release candidates install without a peer conflict. `^3.0.0` alone rejected them. ([#12](https://github.com/ndlabdev/sv5ui-editor/issues/12))
 - The table size picker works with the keyboard. It takes focus when it opens and is a single tab stop: arrow keys change the size, Home and End jump within a row, Page Up and Page Down jump within a column, and Enter or Space inserts the table. Escape closes it and returns focus to the table button, and it also closes when focus leaves it. Each cell's name ("Insert 2×3 table") announces the size. Before, cells only reacted to the mouse and all 64 were in the tab order. ([#9](https://github.com/ndlabdev/sv5ui-editor/issues/9))
+- The toolbar is one tab stop instead of 31. Each button's tooltip wrapper was also a tab stop, and every button was its own. Left and Right arrows now move between buttons and wrap, Home and End jump to the ends, Tab returns to the last button used, Alt+F10 moves from the content to the toolbar and Escape goes back. ([#10](https://github.com/ndlabdev/sv5ui-editor/issues/10))
 
 ## [1.0.0-rc.2] - 2026-12-18
 
