@@ -103,26 +103,26 @@ Everything beyond the basic toolbar is off by default. Turn on what you need:
 />
 ```
 
-| Feature           | Prop                               | What it adds                                                             |
-| ----------------- | ---------------------------------- | ------------------------------------------------------------------------ |
-| Toolbar           | `toolbar` (on by default)          | Formatting buttons; pass an array to pick and order them                 |
-| Sticky toolbar    | `stickyToolbar`                    | Keeps the toolbar visible while the page scrolls                         |
-| Bubble menu       | `bubbleMenu`                       | A floating format menu over the selected text                            |
-| Slash commands    | `slash`, `slashCommands`           | A `/` command palette for blocks; see [Slash commands](#slash-commands)  |
-| Mentions          | `onMention`, `mentionTrigger`      | An `@` suggestion popup fed by your async lookup                         |
-| Images            | `image`, `onImageUpload`           | Insert by URL, or upload from the picker, a paste or a drop              |
-| Image crop        | `imageCrop`                        | A crop dialog before upload (needs `onImageUpload`)                      |
-| Tables            | `tables`                           | A rows × columns picker; [optional install](#optional-features)          |
-| YouTube           | `youtube`                          | Responsive video embeds from a URL                                       |
-| Drag handle       | `dragHandle`                       | Reorder blocks by drag and drop; [optional install](#optional-features)  |
-| Character count   | `showCount`, `maxLength`           | A character and word counter in the footer; `maxLength` is a hard limit  |
-| Output formats    | `output`                           | `'html'` (default), `'json'` or `'markdown'` (optional install)          |
-| Headings          | `headingLevels`                    | Which heading levels are allowed (default `[1, 2, 3]`)                   |
-| Links             | `autolink`, `linkOpenInNewTab`     | Turn typed URLs into links; open links in a new tab (both on by default) |
-| Read-only, locked | `readonly`, `disabled`             | View-only content, or a fully disabled field                             |
-| Autofocus         | `autofocus`                        | `true`, `'start'`, `'end'` or a document position                        |
-| Form integration  | inside `<FormField>`               | Picks up the field's `id`, `name` and error state                        |
-| Custom extensions | `extensions`, `extensionsOverride` | Add Tiptap extensions, or replace the built-in set                       |
+| Feature           | Prop                               | What it adds                                                                       |
+| ----------------- | ---------------------------------- | ---------------------------------------------------------------------------------- |
+| Toolbar           | `toolbar` (on by default)          | Formatting buttons; pass an array to pick and order them                           |
+| Sticky toolbar    | `stickyToolbar`                    | Keeps the toolbar visible while the page scrolls                                   |
+| Bubble menu       | `bubbleMenu`                       | A floating format menu over the selected text                                      |
+| Slash commands    | `slash`, `slashCommands`           | A `/` command palette for blocks; see [Slash commands](#slash-commands)            |
+| Mentions          | `onMention`, `mentionTrigger`      | An `@` suggestion popup fed by your async lookup                                   |
+| Images            | `image`, `onImageUpload`           | Insert by URL, or upload from the picker, a paste or a drop                        |
+| Image crop        | `imageCrop`                        | A crop dialog before upload (needs `onImageUpload`)                                |
+| Tables            | `tables`                           | A rows × columns picker, mouse or keyboard; [optional install](#optional-features) |
+| YouTube           | `youtube`                          | Responsive video embeds from a URL                                                 |
+| Drag handle       | `dragHandle`                       | Reorder blocks by drag and drop; [optional install](#optional-features)            |
+| Character count   | `showCount`, `maxLength`           | A character and word counter in the footer; `maxLength` is a hard limit            |
+| Output formats    | `output`                           | `'html'` (default), `'json'` or `'markdown'` (optional install)                    |
+| Headings          | `headingLevels`                    | Which heading levels are allowed (default `[1, 2, 3]`)                             |
+| Links             | `autolink`, `linkOpenInNewTab`     | Turn typed URLs into links; open links in a new tab (both on by default)           |
+| Read-only, locked | `readonly`, `disabled`             | View-only content, or a fully disabled field                                       |
+| Autofocus         | `autofocus`                        | `true`, `'start'`, `'end'` or a document position                                  |
+| Form integration  | inside `<FormField>`               | Picks up the field's `id`, `name` and error state                                  |
+| Custom extensions | `extensions`, `extensionsOverride` | Add Tiptap extensions, or replace the built-in set                                 |
 
 Tables, markdown, the drag handle, mentions, slash commands and the bubble
 menu are loaded through dynamic `import()`, so the bundler splits them out of

@@ -440,7 +440,9 @@ export interface EditorProps extends Omit<
 
     /**
      * Enable tables. Adds the `table` toolbar action which opens a
-     * dimension picker (rows × columns) and inserts a new table.
+     * dimension picker (rows × columns) and inserts a new table. The picker
+     * works with a mouse or the keyboard: arrow keys, Home and End, Page Up
+     * and Page Down change the size, Enter or Space inserts, Escape closes.
      *
      * Needs `@tiptap/extension-table` in the app: run
      * `npx @sv5ui/editor add tables`. Without it the feature is skipped and
