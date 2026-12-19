@@ -38,12 +38,12 @@ shows the detail on hover. This file is the map.
 
 ## Requirements
 
-| Package       | Version                  |
-| ------------- | ------------------------ |
-| `sv5ui`       | `^2.12.0` or `^3.0.0`    |
-| `svelte`      | `^5.33.0`                |
-| `tailwindcss` | `^4.0.0`                 |
-| Tiptap        | Included, tested on 3.35 |
+| Package       | Version                                             |
+| ------------- | --------------------------------------------------- |
+| `sv5ui`       | `^2.12.0` or `^3.0.0-0`, 3.0.0 prereleases included |
+| `svelte`      | `^5.33.0`                                           |
+| `tailwindcss` | `^4.0.0`                                            |
+| Tiptap        | Included, tested on 3.35                            |
 
 Tables, markdown output and the drag handle need packages that are not
 installed with the editor. See [Optional features](#optional-features).
