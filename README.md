@@ -267,7 +267,8 @@ installed with the editor:
 | Drag handle | `dragHandle`        | `@tiptap/extension-drag-handle` and its Yjs peers (6 packages) | ~48 KB gzip |
 
 Install the ones you need with the CLI that ships with the editor. Run it from
-the root of the app and tick the features:
+the root of the app, after `@sv5ui/editor` itself is installed, and tick the
+features:
 
 ```bash
 npx @sv5ui/editor add
@@ -278,18 +279,20 @@ Or name them, which also works in CI:
 ```bash
 npx @sv5ui/editor add tables markdown drag-handle
 npx @sv5ui/editor add --all
-npx @sv5ui/editor list     # what is installed
+npx @sv5ui/editor list     # what is installed, and what no longer matches
 ```
 
 The CLI picks the package manager from the lockfile (`--pm` overrides it) and
 installs the Tiptap packages at the exact version the editor runs on, so the
 app keeps a single Tiptap and ProseMirror. `--dry-run` prints the command
 without running it. Run `add` again after upgrading `@sv5ui/editor` to bring
-the feature packages in line.
+the feature packages in line; `list` names any Tiptap package that no longer
+matches the editor.
 
 When a feature is turned on but its packages are missing, the editor skips it,
-logs the command that installs it, and still mounts. Markdown output then falls
-back to HTML.
+logs the command that installs it, and still mounts. The table button is left
+out of the toolbar. A markdown editor stays read-only, so it never writes HTML
+into a value the app stores as markdown.
 
 ### Output formats
 

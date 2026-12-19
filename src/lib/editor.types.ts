@@ -317,7 +317,7 @@ export interface EditorProps extends Omit<
      *
      * `'markdown'` needs `tiptap-markdown` in the app: run
      * `npx @sv5ui/editor add markdown`. Without it the editor logs that
-     * command and serializes HTML.
+     * command and stays read-only, so it never writes HTML into `value`.
      * @default 'html'
      */
     output?: EditorOutput

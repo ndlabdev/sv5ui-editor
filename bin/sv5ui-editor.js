@@ -8,7 +8,9 @@ import {
     FEATURES,
     HELP,
     PACKAGE_MANAGERS,
+    dependsOnEditor,
     detectPackageManager,
+    editorManifestIn,
     featureSpecs,
     installArgs,
     installedFeatureIds,
@@ -17,10 +19,18 @@ import {
     pickerKey,
     pickerLines,
     resolveFeatures,
-    usageSnippet
+    usageSnippet,
+    versionDrift,
+    windowsCommandLine
 } from './cli.js'
 
-const editorManifestPath = fileURLToPath(new URL('../package.json', import.meta.url))
+const ownManifestPath = fileURLToPath(new URL('../package.json', import.meta.url))
+
+/**
+ * @typedef {object} EditorInfo
+ * @property {Record<string, string>} peers
+ * @property {string | undefined} tiptapVersion
+ */
 
 /**
  * @param {string} path
@@ -88,12 +98,36 @@ async function chooseFeatures(args, appManifest) {
     return pickFeatures(installedFeatureIds(appManifest))
 }
 
-/** @param {Record<string, any>} appManifest */
-function list(appManifest) {
+/**
+ * @param {string} cwd
+ * @returns {EditorInfo}
+ */
+function editorInfo(cwd) {
+    const manifestPath = editorManifestIn(cwd, ownManifestPath)
+    return {
+        peers: readJson(manifestPath).peerDependencies ?? {},
+        tiptapVersion: installedVersion(manifestPath, '@tiptap/core')
+    }
+}
+
+/**
+ * @param {Record<string, any>} appManifest
+ * @param {string} cwd
+ */
+function list(appManifest, cwd) {
     const installed = installedFeatureIds(appManifest)
+    const { tiptapVersion } = editorInfo(cwd)
+    /** @param {string} name */
+    const versionOf = (name) => installedVersion(join(cwd, 'package.json'), name)
     for (const f of FEATURES) {
         const status = installed.has(f.id) ? 'installed' : 'not installed'
         console.log(`${f.id.padEnd(14)}${status.padEnd(16)}${f.prop}`)
+        if (!installed.has(f.id)) continue
+        for (const drift of versionDrift(f, versionOf, tiptapVersion)) {
+            console.log(
+                `  ${drift.name} is ${drift.version}, the editor uses ${tiptapVersion}: run npx @sv5ui/editor add ${f.id}`
+            )
+        }
     }
     return 0
 }
@@ -105,19 +139,19 @@ function list(appManifest) {
  * @returns {number}
  */
 function install(args, features, cwd) {
-    const editorManifest = readJson(editorManifestPath)
-    const tiptapVersion = installedVersion(editorManifestPath, '@tiptap/core')
-    const specs = featureSpecs(features, editorManifest.peerDependencies ?? {}, tiptapVersion)
+    const { peers, tiptapVersion } = editorInfo(cwd)
+    const specs = featureSpecs(features, peers, tiptapVersion)
     const pm = args.pm ?? detectPackageManager(cwd, process.env.npm_config_user_agent)
     const command = [pm, ...installArgs(pm, specs)]
 
     console.log(`\n${command.join(' ')}\n`)
     if (!args.dryRun) {
-        const result = spawnSync(command[0], command.slice(1), {
-            cwd,
-            stdio: 'inherit',
-            shell: process.platform === 'win32'
-        })
+        const options = /** @type {const} */ ({ cwd, stdio: 'inherit' })
+        const result =
+            process.platform === 'win32'
+                ? spawnSync(windowsCommandLine(command), { ...options, shell: true })
+                : spawnSync(command[0], command.slice(1), options)
+        if (result.error) throw new Error(`Could not run ${pm}: ${result.error.message}`)
         if (result.status !== 0) return result.status ?? 1
     }
 
@@ -160,8 +194,13 @@ async function main() {
         throw new Error(`No package.json in ${cwd}. Run this from the root of your app.`)
     }
     const appManifest = readJson(appManifestPath)
+    if (!dependsOnEditor(appManifest)) {
+        throw new Error(
+            `@sv5ui/editor is not a dependency in ${appManifestPath}. Install it first, then run this again.`
+        )
+    }
 
-    if (args.command === 'list') return list(appManifest)
+    if (args.command === 'list') return list(appManifest, cwd)
     if (args.command === 'add') return add(args, appManifest, cwd)
     throw new Error(`Unknown command: ${args.command}\n\n${HELP}`)
 }

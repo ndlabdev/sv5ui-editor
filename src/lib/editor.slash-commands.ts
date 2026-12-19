@@ -133,6 +133,7 @@ export function buildDefaultSlashCommands(ctx: SlashCommandsContext = {}): Slash
             icon: 'lucide:table',
             keywords: ['table', 'grid'],
             run: ({ editor }) => {
+                if (!editor.schema.nodes.table) return
                 editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
             }
         })

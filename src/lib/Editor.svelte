@@ -9,7 +9,12 @@
     import { untrack } from 'svelte'
     import { editorVariants, editorDefaults } from './editor.variants.js'
     import { Icon, Tooltip, getComponentConfig, useFormField, useFormFieldEmit } from 'sv5ui'
-    import { TOOLBAR_ACTIONS, DEFAULT_TOOLBAR, type ToolbarActionDef } from './editor.toolbar.js'
+    import {
+        TOOLBAR_ACTIONS,
+        DEFAULT_TOOLBAR,
+        withoutToolbarAction,
+        type ToolbarActionDef
+    } from './editor.toolbar.js'
     import { buildExtensions, YOUTUBE_FALLBACK_TITLE } from './editor.extensions.js'
     import { buildDefaultSlashCommands } from './editor.slash-commands.js'
     import { registerEditorHost } from './editor.host.js'
@@ -189,6 +194,11 @@
         }
     }
 
+    function canSerialize(ed: Editor): boolean {
+        if (resolvedOutput !== 'markdown') return true
+        return typeof getMarkdownStorage(ed)?.getMarkdown === 'function'
+    }
+
     function serialize(ed: Editor): string | EditorJSON {
         if (resolvedOutput === 'json') return ed.getJSON() as EditorJSON
         if (resolvedOutput === 'markdown') {
@@ -272,7 +282,7 @@
                 onCreate: ({ editor: e }) => syncState(e),
                 onUpdate: ({ editor: e }) => {
                     syncState(e)
-                    if (suppressUpdate) return
+                    if (suppressUpdate || !canSerialize(e)) return
                     const serialized = serialize(e)
                     lastEmitted = serialized
                     value = serialized
@@ -320,7 +330,7 @@
 
     $effect(() => {
         if (!editor) return
-        const target = !disabled && !readonly
+        const target = !disabled && !readonly && canSerialize(editor)
         if (editor.isEditable !== target) {
             editor.setEditable(target)
         }
@@ -384,7 +394,7 @@
             return editor.getHTML()
         },
         setValue(next) {
-            if (!editor) return
+            if (!editor || !canSerialize(editor)) return
             suppressUpdate = true
             editor.commands.setContent(next as string | EditorJSON, { emitUpdate: false })
             suppressUpdate = false
@@ -409,8 +419,9 @@
 
     const resolvedToolbar = $derived.by<(ToolbarAction | '|')[]>(() => {
         if (toolbar === false) return []
-        if (toolbar === true) return DEFAULT_TOOLBAR
-        return toolbar as (ToolbarAction | '|')[]
+        const items = toolbar === true ? DEFAULT_TOOLBAR : (toolbar as (ToolbarAction | '|')[])
+        if (!editor || editor.schema.nodes.table) return items
+        return withoutToolbarAction(items, 'table')
     })
 
     const classes = $derived.by(() => {
@@ -718,7 +729,7 @@
     const TABLE_MAX_COLS = 8
 
     function insertTable(rows: number, cols: number): void {
-        if (!editor) return
+        if (!editor?.schema.nodes.table) return
         editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
         tableMenuOpen = false
         tablePickerRows = 0

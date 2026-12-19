@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
     FEATURES,
+    dependsOnEditor,
     detectPackageManager,
+    editorManifestIn,
     featureSpecs,
     installArgs,
     installedFeatureIds,
@@ -16,7 +18,9 @@ import {
     pickerKey,
     pickerLines,
     resolveFeatures,
-    usageSnippet
+    usageSnippet,
+    versionDrift,
+    windowsCommandLine
 } from '../bin/cli.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -26,18 +30,31 @@ const bin = join(root, 'bin/sv5ui-editor.js')
 function withTempDir(files: Record<string, string>, run: (dir: string) => void): void {
     const dir = mkdtempSync(join(tmpdir(), 'sv5ui-editor-cli-'))
     try {
-        for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content)
+        for (const [name, content] of Object.entries(files)) {
+            mkdirSync(dirname(join(dir, name)), { recursive: true })
+            writeFileSync(join(dir, name), content)
+        }
         run(dir)
     } finally {
         rmSync(dir, { recursive: true, force: true })
     }
 }
 
-function runCli(cwd: string, args: string[]) {
+const app = (dependencies: Record<string, string> = {}) =>
+    JSON.stringify({ dependencies: { '@sv5ui/editor': '*', ...dependencies } })
+
+function fakePackage(name: string, version: string): Record<string, string> {
+    return {
+        [`node_modules/${name}/package.json`]: JSON.stringify({ name, version, main: 'index.js' }),
+        [`node_modules/${name}/index.js`]: ''
+    }
+}
+
+function runCli(cwd: string, args: string[], env: Record<string, string> = {}) {
     return spawnSync(process.execPath, [bin, ...args], {
         cwd,
         encoding: 'utf8',
-        env: { ...process.env, npm_config_user_agent: '' }
+        env: { ...process.env, npm_config_user_agent: '', ...env }
     })
 }
 
@@ -176,7 +193,7 @@ describe('cli', () => {
     })
 
     it('prints the install command on a dry run', () => {
-        withTempDir({ 'package.json': '{}', 'pnpm-lock.yaml': '' }, (dir) => {
+        withTempDir({ 'package.json': app(), 'pnpm-lock.yaml': '' }, (dir) => {
             const result = runCli(dir, ['add', 'tables', 'markdown', '--dry-run'])
             const tiptap = installedVersion(join(root, 'package.json'), '@tiptap/core')
             expect(result.status).toBe(0)
@@ -187,8 +204,22 @@ describe('cli', () => {
         })
     })
 
+    it('quotes every part of the command for cmd.exe, so ^ ranges survive', () => {
+        expect(windowsCommandLine(['pnpm', 'add', 'tiptap-markdown@^0.9.0'])).toBe(
+            '"pnpm" "add" "tiptap-markdown@^0.9.0"'
+        )
+    })
+
+    it('says so when the package manager cannot be started', () => {
+        withTempDir({ 'package.json': app() }, (dir) => {
+            const result = runCli(dir, ['add', 'tables', '--pm', 'pnpm'], { PATH: dir })
+            expect(result.status).toBe(1)
+            expect(result.stderr).toContain('Could not run pnpm')
+        })
+    })
+
     it('asks for feature names when it cannot show the picker', () => {
-        withTempDir({ 'package.json': '{}' }, (dir) => {
+        withTempDir({ 'package.json': app() }, (dir) => {
             const result = runCli(dir, ['add'])
             expect(result.status).toBe(1)
             expect(result.stderr).toContain('Name the features to install, or pass --all')
@@ -204,12 +235,70 @@ describe('cli', () => {
     })
 
     it('lists the features and their install state', () => {
-        const app = { dependencies: { '@tiptap/extension-table': '3.35.2' } }
-        withTempDir({ 'package.json': JSON.stringify(app) }, (dir) => {
+        const tiptap = installedVersion(join(root, 'package.json'), '@tiptap/core')!
+        const files = {
+            'package.json': app({ '@tiptap/extension-table': tiptap }),
+            ...fakePackage('@tiptap/extension-table', tiptap)
+        }
+        withTempDir(files, (dir) => {
             const result = runCli(dir, ['list'])
             expect(result.status).toBe(0)
             expect(result.stdout).toMatch(/tables\s+installed\s+tables/)
             expect(result.stdout).toMatch(/markdown\s+not installed/)
+            expect(result.stdout).not.toContain('the editor uses')
+        })
+    })
+
+    it('flags a feature package that no longer matches the editor tiptap version', () => {
+        const tiptap = installedVersion(join(root, 'package.json'), '@tiptap/core')
+        const files = {
+            'package.json': app({ '@tiptap/extension-table': '3.0.0' }),
+            ...fakePackage('@tiptap/extension-table', '3.0.0')
+        }
+        withTempDir(files, (dir) => {
+            const result = runCli(dir, ['list'])
+            expect(result.stdout).toContain(
+                `@tiptap/extension-table is 3.0.0, the editor uses ${tiptap}: run npx @sv5ui/editor add tables`
+            )
+        })
+    })
+
+    it('compares only tiptap extensions against the editor version', () => {
+        const [, , drag] = FEATURES
+        const versions: Record<string, string> = {
+            '@tiptap/extension-drag-handle': '3.1.0',
+            '@tiptap/extension-collaboration': '3.35.2',
+            '@tiptap/y-tiptap': '3.3.2',
+            yjs: '13.6.33'
+        }
+        expect(versionDrift(drag, (name) => versions[name], '3.35.2')).toEqual([
+            { name: '@tiptap/extension-drag-handle', version: '3.1.0' }
+        ])
+        expect(versionDrift(drag, (name) => versions[name], undefined)).toEqual([])
+    })
+
+    it('refuses to run in an app that does not depend on the editor', () => {
+        expect(dependsOnEditor({ devDependencies: { '@sv5ui/editor': '1.0.0' } })).toBe(true)
+        expect(dependsOnEditor({ dependencies: { sv5ui: '2.12.0' } })).toBe(false)
+        withTempDir({ 'package.json': '{}' }, (dir) => {
+            const result = runCli(dir, ['add', 'tables', '--dry-run'])
+            expect(result.status).toBe(1)
+            expect(result.stderr).toContain('@sv5ui/editor is not a dependency')
+        })
+    })
+
+    it('reads the editor installed in the app before its own copy', () => {
+        const files = {
+            'package.json': app(),
+            ...fakePackage('@sv5ui/editor', '1.0.0')
+        }
+        withTempDir(files, (dir) => {
+            expect(editorManifestIn(dir, '/fallback/package.json')).toMatch(
+                /node_modules\/@sv5ui\/editor\/package\.json$/
+            )
+        })
+        withTempDir({ 'package.json': app() }, (dir) => {
+            expect(editorManifestIn(dir, '/fallback/package.json')).toBe('/fallback/package.json')
         })
     })
 })

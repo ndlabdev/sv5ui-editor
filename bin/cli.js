@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
@@ -156,6 +156,14 @@ export function installArgs(pm, specs) {
 }
 
 /**
+ * @param {string[]} command
+ * @returns {string}
+ */
+export function windowsCommandLine(command) {
+    return command.map((part) => `"${part}"`).join(' ')
+}
+
+/**
  * @param {string} from
  * @param {string} name
  * @returns {string | undefined}
@@ -204,14 +212,54 @@ export function featureSpecs(features, peers, tiptapVersion) {
 
 /**
  * @param {Record<string, unknown>} appManifest
- * @returns {Set<string>}
+ * @returns {Record<string, string>}
  */
-export function installedFeatureIds(appManifest) {
-    const deps = {
+function appDependencies(appManifest) {
+    return {
         .../** @type {Record<string, string>} */ (appManifest.dependencies ?? {}),
         .../** @type {Record<string, string>} */ (appManifest.devDependencies ?? {})
     }
+}
+
+/**
+ * @param {Record<string, unknown>} appManifest
+ * @returns {Set<string>}
+ */
+export function installedFeatureIds(appManifest) {
+    const deps = appDependencies(appManifest)
     return new Set(FEATURES.filter((f) => f.packages.every((p) => p in deps)).map((f) => f.id))
+}
+
+/**
+ * @param {Record<string, unknown>} appManifest
+ * @returns {boolean}
+ */
+export function dependsOnEditor(appManifest) {
+    return '@sv5ui/editor' in appDependencies(appManifest)
+}
+
+/**
+ * @param {string} cwd
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function editorManifestIn(cwd, fallback) {
+    const local = join(cwd, 'node_modules', '@sv5ui', 'editor', 'package.json')
+    return existsSync(local) ? realpathSync(local) : fallback
+}
+
+/**
+ * @param {Feature} feature
+ * @param {(name: string) => string | undefined} versionOf
+ * @param {string | undefined} tiptapVersion
+ * @returns {{ name: string, version: string }[]}
+ */
+export function versionDrift(feature, versionOf, tiptapVersion) {
+    if (!tiptapVersion) return []
+    return feature.packages
+        .filter((name) => name.startsWith('@tiptap/extension-'))
+        .map((name) => ({ name, version: versionOf(name) ?? '' }))
+        .filter(({ version }) => version !== '' && version !== tiptapVersion)
 }
 
 /**
