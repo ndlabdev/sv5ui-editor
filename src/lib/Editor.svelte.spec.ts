@@ -239,11 +239,13 @@ describe('Editor', () => {
             })
         })
 
-        it('undo button disabled when no history', async () => {
+        it('undo button is aria-disabled but focusable when there is no history', async () => {
             const { container } = render(Editor, { toolbar: ['undo'] })
             await vi.waitFor(() => {
                 const btn = getToolbarButtons(container)[0]
-                expect(btn.hasAttribute('disabled')).toBe(true)
+                expect(btn.getAttribute('aria-disabled')).toBe('true')
+                expect(btn.hasAttribute('disabled')).toBe(false)
+                expect(btn.tabIndex).toBe(0)
             })
         })
     })
@@ -589,6 +591,129 @@ describe('Editor', () => {
     })
 
     // ==================== PHASE 2: TABLES ====================
+
+    describe('toolbar keyboard', () => {
+        const focusedAction = () => document.activeElement?.getAttribute('data-action')
+
+        async function mountToolbar(props: Record<string, unknown> = {}) {
+            const { container } = render(Editor, props)
+            await vi.waitFor(() => {
+                expect(getProseMirror(container)).not.toBeNull()
+                expect(getToolbarButtons(container).length).toBeGreaterThan(0)
+            })
+            return container
+        }
+
+        it('is a single tab stop on the first button', async () => {
+            const container = await mountToolbar()
+            const buttons = Array.from(getToolbarButtons(container))
+            expect(buttons).toHaveLength(17)
+            expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[0]])
+            expect(buttons.slice(1).every((b) => b.tabIndex === -1)).toBe(true)
+        })
+
+        it('reaches the content in one Tab, even after a tooltip opened', async () => {
+            const container = await mountToolbar()
+            const buttons = getToolbarButtons(container)
+            await userEvent.hover(buttons[1])
+            await userEvent.hover(buttons[2])
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector('[data-tooltip-trigger]:not([data-state="closed"])')
+                ).not.toBeNull()
+            )
+            await userEvent.unhover(buttons[2])
+            buttons[0].focus()
+            await userEvent.keyboard('{Tab}')
+            expect(document.activeElement).toBe(getProseMirror(container))
+        })
+
+        it('moves with the arrow keys, skips separators and wraps', async () => {
+            const container = await mountToolbar()
+            getToolbarButtons(container)[0].focus()
+            await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
+            expect(focusedAction()).toBe('h1')
+            await userEvent.keyboard('{Home}{ArrowLeft}')
+            expect(focusedAction()).toBe('redo')
+            await userEvent.keyboard('{ArrowRight}')
+            expect(focusedAction()).toBe('bold')
+            await userEvent.keyboard('{End}')
+            expect(focusedAction()).toBe('redo')
+            const stops = Array.from(getToolbarButtons(container)).filter((b) => b.tabIndex === 0)
+            expect(stops.map((b) => b.dataset.action)).toEqual(['redo'])
+        })
+
+        it('leaves for the content with Tab and comes back to the last button', async () => {
+            const container = await mountToolbar()
+            getToolbarButtons(container)[0].focus()
+            await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+            await userEvent.keyboard('{Tab}')
+            expect(document.activeElement).toBe(getProseMirror(container))
+            await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+            expect(focusedAction()).toBe('underline')
+        })
+
+        it('keeps unavailable actions focusable but inert', async () => {
+            const container = await mountToolbar({ value: '<p>Hello</p>' })
+            getToolbarButtons(container)[0].focus()
+            await userEvent.keyboard('{End}')
+            const redo = document.activeElement as HTMLButtonElement
+            expect(redo.dataset.action).toBe('redo')
+            expect(redo.disabled).toBe(false)
+            expect(redo.getAttribute('aria-disabled')).toBe('true')
+            await userEvent.keyboard('{ArrowLeft}')
+            expect(focusedAction()).toBe('undo')
+            await userEvent.keyboard('{Enter}')
+            expect(getProseMirror(container)!.textContent).toBe('Hello')
+        })
+
+        it('moves between the content and the toolbar with Alt+F10 and Escape', async () => {
+            const container = await mountToolbar()
+            getToolbarButtons(container)[0].focus()
+            await userEvent.keyboard('{ArrowRight}{Escape}')
+            await vi.waitFor(() => expect(document.activeElement).toBe(getProseMirror(container)))
+            await userEvent.keyboard('{Alt>}{F10}{/Alt}')
+            expect(focusedAction()).toBe('italic')
+        })
+
+        it('leaves the table picker keys to the picker', async () => {
+            const container = await mountToolbar({
+                tables: true,
+                toolbar: ['bold', '|', 'table', 'italic']
+            })
+            getToolbarButtons(container)[0].focus()
+            await userEvent.keyboard('{ArrowRight}')
+            expect(focusedAction()).toBe('table')
+            await userEvent.keyboard('{Enter}')
+            await vi.waitFor(() =>
+                expect(document.activeElement?.getAttribute('aria-label')).toBe('Insert 1×1 table')
+            )
+            await userEvent.keyboard('{ArrowRight}{End}')
+            expect(document.activeElement?.getAttribute('aria-label')).toBe('Insert 1×8 table')
+            await userEvent.keyboard('{Escape}')
+            expect(focusedAction()).toBe('table')
+            expect(container.querySelector('[data-editor-table-picker]')).toBeNull()
+            await userEvent.keyboard('{ArrowRight}')
+            expect(focusedAction()).toBe('italic')
+        })
+
+        it('leaves a custom toolbar alone', async () => {
+            const toolbarSlot = createRawSnippet(() => ({
+                render: () =>
+                    '<div data-custom-toolbar><button type="button">A</button><button type="button">B</button></div>'
+            }))
+            const { container } = render(Editor, { toolbarSlot })
+            await vi.waitFor(() => expect(getProseMirror(container)).not.toBeNull())
+            const [first, second] = Array.from(
+                container.querySelectorAll<HTMLButtonElement>('[data-custom-toolbar] button')
+            )
+            expect(first.hasAttribute('tabindex')).toBe(false)
+            expect(second.hasAttribute('tabindex')).toBe(false)
+            first.focus()
+            await userEvent.keyboard('{ArrowRight}')
+            expect(document.activeElement).toBe(first)
+        })
+    })
 
     describe('table extension (Phase 2)', () => {
         it('table toolbar action renders when configured', async () => {

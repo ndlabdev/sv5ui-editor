@@ -13,6 +13,7 @@
         TOOLBAR_ACTIONS,
         DEFAULT_TOOLBAR,
         withoutToolbarAction,
+        moveToolbarFocus,
         type ToolbarActionDef
     } from './editor.toolbar.js'
     import { buildExtensions, YOUTUBE_FALLBACK_TITLE } from './editor.extensions.js'
@@ -738,8 +739,71 @@
         if (restoreFocus) tableButtonEl?.focus()
     }
 
+    let toolbarEl: HTMLDivElement | null = $state(null)
+    let toolbarFocus = $state(0)
+
+    const toolbarPositions = $derived.by(() => {
+        let position = 0
+        return resolvedToolbar.map((item) => (item === '|' ? -1 : position++))
+    })
+    const rovingPosition = $derived(
+        Math.min(toolbarFocus, Math.max(0, toolbarPositions.filter((p) => p >= 0).length - 1))
+    )
+
+    function toolbarButtons(): HTMLButtonElement[] {
+        return toolbarEl
+            ? Array.from(toolbarEl.querySelectorAll<HTMLButtonElement>('button[data-action]'))
+            : []
+    }
+
+    function onToolbarKeydown(event: KeyboardEvent): void {
+        const buttons = toolbarButtons()
+        const current = buttons.indexOf(event.target as HTMLButtonElement)
+        if (current === -1) return
+        if (event.key === 'Escape') {
+            if (!editor || tableMenuOpen) return
+            event.preventDefault()
+            event.stopPropagation()
+            editor.commands.focus()
+            return
+        }
+        const next = moveToolbarFocus(buttons.length, current, event.key)
+        if (next === null) return
+        event.preventDefault()
+        toolbarFocus = next
+        buttons[next].focus()
+    }
+
+    $effect(() => {
+        void resolvedToolbar
+        if (!toolbarEl) return
+        for (const trigger of toolbarEl.querySelectorAll('[data-tooltip-trigger]')) {
+            trigger.setAttribute('tabindex', '-1')
+        }
+    })
+
+    function onToolbarFocusIn(event: FocusEvent): void {
+        const index = toolbarButtons().indexOf(event.target as HTMLButtonElement)
+        if (index !== -1) toolbarFocus = index
+    }
+
+    $effect(() => {
+        const el = contentElement
+        if (!el) return
+        function onContentKeydown(event: KeyboardEvent): void {
+            if (event.key !== 'F10' || !event.altKey) return
+            const target = toolbarButtons()[rovingPosition]
+            if (!target || target.disabled) return
+            event.preventDefault()
+            target.focus()
+        }
+        el.addEventListener('keydown', onContentKeydown)
+        return () => el.removeEventListener('keydown', onContentKeydown)
+    })
+
     function runAction(def: ToolbarActionDef, id: ToolbarAction): void {
         if (!editor) return
+        if (def.isDisabled?.(editorState)) return
         if (id === 'table') {
             tableMenuOpen = !tableMenuOpen
             return
@@ -759,7 +823,15 @@
     {#if toolbarSlot}
         {@render toolbarSlot({ state: editorState, api: apiInstance })}
     {:else if toolbar !== false}
-        <div class={classes.toolbar} role="toolbar" aria-label="Editor toolbar">
+        <div
+            bind:this={toolbarEl}
+            class={classes.toolbar}
+            role="toolbar"
+            aria-label="Editor toolbar"
+            tabindex="-1"
+            onkeydown={onToolbarKeydown}
+            onfocusin={onToolbarFocusIn}
+        >
             {#each resolvedToolbar as item, i (i)}
                 {#if item === '|'}
                     <span class={classes.toolbarSeparator} aria-hidden="true"></span>
@@ -767,6 +839,7 @@
                     {@const def = TOOLBAR_ACTIONS[item]}
                     {@const active = def.isActive?.(editorState) ?? false}
                     {@const inactive = def.isDisabled?.(editorState) ?? false}
+                    {@const tabindex = toolbarPositions[i] === rovingPosition ? 0 : -1}
                     {#if item === 'table'}
                         <Tooltip text={def.label}>
                             <span class="relative inline-flex">
@@ -776,7 +849,9 @@
                                     class={classes.toolbarButton}
                                     data-active={active || tableMenuOpen}
                                     data-action={item}
-                                    disabled={disabled || readonly || inactive}
+                                    {tabindex}
+                                    disabled={disabled || readonly}
+                                    aria-disabled={inactive || undefined}
                                     aria-label={def.label}
                                     aria-expanded={tableMenuOpen}
                                     aria-haspopup="dialog"
@@ -806,7 +881,9 @@
                                 class={classes.toolbarButton}
                                 data-active={active}
                                 data-action={item}
-                                disabled={disabled || readonly || inactive}
+                                {tabindex}
+                                disabled={disabled || readonly}
+                                aria-disabled={inactive || undefined}
                                 aria-label={def.label}
                                 aria-pressed={def.isActive ? active : undefined}
                                 onclick={() => runAction(def, item)}

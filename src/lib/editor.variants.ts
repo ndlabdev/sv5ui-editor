@@ -20,6 +20,7 @@ export const editorVariants = tv({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
             'data-[active=true]:bg-primary-container data-[active=true]:text-on-primary-container',
             'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
+            'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent',
             'transition-colors'
         ],
         toolbarSeparator: 'mx-1 h-5 w-px shrink-0 bg-outline-variant',

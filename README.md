@@ -159,6 +159,13 @@ The available actions are `bold`, `italic`, `underline`, `strike`, `code`,
 `alignRight`, `alignJustify`, `undo`, `redo`, `clearFormatting`, `image`,
 `table` and `youtube`. The last three only work when their feature prop is on.
 
+The toolbar follows the ARIA toolbar pattern. It is one tab stop: Left and
+Right arrows move between buttons and wrap, Home and End jump to the ends, and
+Tab comes back to the last button used. Alt+F10 moves from the content to the
+toolbar and Escape goes back. Actions that cannot run, such as `undo` with no
+history, are `aria-disabled` and stay focusable. A `toolbarSlot` toolbar keeps
+its own keyboard handling.
+
 To draw the toolbar yourself, pass the `toolbarSlot` snippet. It receives the
 reactive `state` and the `api`:
 
