@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.3] - 2026-12-23
+
 ### Changed
 
 - **Upgrade note:** tables, markdown output and the drag handle no longer install with the editor. Their packages (`@tiptap/extension-table`, `tiptap-markdown`, and `@tiptap/extension-drag-handle` with its Yjs peers) are optional peer dependencies, which takes about 15 MB off an install that does not use them. Apps that use `tables`, `output="markdown"` or `dragHandle` run `npx @sv5ui/editor add` once. Props and output are unchanged. ([#6](https://github.com/ndlabdev/sv5ui-editor/issues/6))
@@ -24,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Images whose `src` is not `http(s)`, relative or a raster `data:image/*` URI are dropped wherever content enters the editor: the initial `value`, `api.setValue`, `api.insert`, paste, drop, and HTML or JSON alike. Before, only uploads were checked, so `<img src="javascript:...">` or an SVG data URI loaded through `value` or a paste stayed in the output. ([#8](https://github.com/ndlabdev/sv5ui-editor/issues/8))
 - The `sv5ui` peer range is `^2.12.0 || ^3.0.0-0`, so the sv5ui 3.0.0 release candidates install without a peer conflict. `^3.0.0` alone rejected them. ([#12](https://github.com/ndlabdev/sv5ui-editor/issues/12))
 - The table size picker works with the keyboard. It takes focus when it opens and is a single tab stop: arrow keys change the size, Home and End jump within a row, Page Up and Page Down jump within a column, and Enter or Space inserts the table. Escape closes it and returns focus to the table button, and it also closes when focus leaves it. Each cell's name ("Insert 2×3 table") announces the size. Before, cells only reacted to the mouse and all 64 were in the tab order. ([#9](https://github.com/ndlabdev/sv5ui-editor/issues/9))
-- The toolbar is one tab stop instead of 31. Each button's tooltip wrapper was also a tab stop, and every button was its own. Left and Right arrows now move between buttons and wrap, Home and End jump to the ends, Tab returns to the last button used, Alt+F10 moves from the content to the toolbar and Escape goes back. ([#10](https://github.com/ndlabdev/sv5ui-editor/issues/10))
+- The toolbar is one tab stop instead of 31. Each button's tooltip wrapper was also a tab stop, and every button was its own. Left and Right arrows now move between buttons and wrap, Home and End jump to the ends, Tab returns to the last button used, Alt+F10 moves from the content to the toolbar and Escape goes back. With sv5ui 2.12.1 or later, each button is also described by its tooltip, keyboard shortcut included. ([#10](https://github.com/ndlabdev/sv5ui-editor/issues/10))
 - Typing in a long document with `output="json"` and a bound `value` is no longer slow. After each keystroke the editor serialized the document again and compared it with `JSON.stringify` through Svelte's deep state proxy of `value`, which took about 65 ms per keystroke on a 2000 paragraph document. It now remembers the value it emitted and skips the comparison, which brings JSON typing from about 92 ms to 17 ms per keystroke, below HTML. ([#11](https://github.com/ndlabdev/sv5ui-editor/issues/11))
 
 ## [1.0.0-rc.2] - 2026-12-18
@@ -51,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@sv5ui/editor/theme.css` registers the editor's classes with Tailwind.
 - `valibot` is a dependency, so the link, image and YouTube dialogs no longer depend on the app installing it.
 
-[Unreleased]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.2...HEAD
+[Unreleased]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.3...HEAD
+[1.0.0-rc.3]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.2...v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/ndlabdev/sv5ui-editor/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/ndlabdev/sv5ui-editor/releases/tag/v1.0.0-rc.1
