@@ -133,8 +133,8 @@ importers:
         specifier: ^7.8.6
         version: 7.8.6
       sv5ui:
-        specifier: ^2.12.0
-        version: 2.12.0(1a0ddc3cc3efa874deec0a5114971468)
+        specifier: ^2.12.1
+        version: 2.12.1(1a0ddc3cc3efa874deec0a5114971468)
       svelte:
         specifier: ^5.45.6
         version: 5.61.1(@typescript-eslint/types@8.76.0)
@@ -1927,8 +1927,8 @@ packages:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
 
-  sv5ui@2.12.0:
-    resolution: {integrity: sha512-RysT2aPQk7g3nttqHqQaxpOS4y8DFcp+HsXhglB6u4hLWRLhKEW0mkhQItIY5fciWPNQ0RFD14p0bCYYJE1kVA==}
+  sv5ui@2.12.1:
+    resolution: {integrity: sha512-euTEtxa6ss0gmLejfazYKGTf7eBdzTpJjTKf4Jt5nCURimRone4gT6fsT2djQsiYve8Cb3q/TjKchTElAG1XJw==}
     peerDependencies:
       '@sveltejs/kit': ^2.12.0
       '@tanstack/charts': ^1.5.0
@@ -3875,7 +3875,7 @@ snapshots:
     dependencies:
       has-flag: 4.0.0
 
-  sv5ui@2.12.0(1a0ddc3cc3efa874deec0a5114971468):
+  sv5ui@2.12.1(1a0ddc3cc3efa874deec0a5114971468):
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@iconify/svelte': 5.2.5(svelte@5.61.1(@typescript-eslint/types@8.76.0))
