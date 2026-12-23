@@ -1,6 +1,6 @@
 {
     "name": "@sv5ui/editor",
-    "version": "1.0.0-rc.2",
+    "version": "1.0.0-rc.3",
     "description": "Rich text editor for sv5ui, built on Tiptap 3",
     "license": "MIT",
     "author": "ndlabdev",
@@ -157,7 +157,7 @@
         "prettier-plugin-tailwindcss": "^0.7.2",
         "publint": "^0.3.15",
         "semver": "^7.8.6",
-        "sv5ui": "^2.12.0",
+        "sv5ui": "^2.12.1",
         "svelte": "^5.45.6",
         "svelte-check": "^4.3.4",
         "tailwindcss": "^4.1.17",
