@@ -1,5 +1,9 @@
 <script lang="ts" module>
     import type { EditorProps } from './editor.types.js'
+    import { registerIcons } from 'sv5ui'
+    import { editorIcons } from './editor.icons.js'
+
+    registerIcons(editorIcons)
 
     export type Props = EditorProps
 </script>
