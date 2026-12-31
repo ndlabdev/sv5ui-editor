@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `sv5ui` peer range starts at `^2.13.0`, the first version with `registerIcons`. 3.0.0 and its prereleases are still accepted.
+
+### Fixed
+
+- Toolbar, slash menu and dialog icons are part of the package, so they are in the server HTML and on the first paint. Before, they loaded from the Iconify API after hydration, which made them pop in and left them out offline.
+
 ## [1.0.0-rc.3] - 2026-12-23
 
 ### Changed

@@ -40,7 +40,7 @@ shows the detail on hover. This file is the map.
 
 | Package       | Version                                             |
 | ------------- | --------------------------------------------------- |
-| `sv5ui`       | `^2.12.0` or `^3.0.0-0`, 3.0.0 prereleases included |
+| `sv5ui`       | `^2.13.0` or `^3.0.0-0`, 3.0.0 prereleases included |
 | `svelte`      | `^5.33.0`                                           |
 | `tailwindcss` | `^4.0.0`                                            |
 | Tiptap        | Included, tested on 3.35                            |
