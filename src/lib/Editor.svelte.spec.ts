@@ -1883,6 +1883,67 @@ describe('Editor', () => {
         })
     })
 
+    describe('picking from a popup', () => {
+        it('removes the trigger and the whole query typed for a slash command', async () => {
+            let api: EditorApi | undefined
+            render(Editor, {
+                slash: true,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
+
+            api!.editor!.chain().focus().insertContent('/').run()
+            await vi.waitFor(() =>
+                expect(document.querySelector('[data-editor-slash-popup]')).not.toBeNull()
+            )
+            api!.editor!.commands.insertContent('quote')
+            await vi.waitFor(() =>
+                expect(
+                    document.querySelectorAll('[data-editor-slash-popup] [role="option"]').length
+                ).toBe(1)
+            )
+            await userEvent.keyboard('{Enter}')
+
+            await vi.waitFor(() => expect(api!.state.active.blockquote).toBe(true))
+            expect(api!.editor!.getText().trim()).toBe('')
+        })
+
+        it('replaces the trigger and the whole query with the mention', async () => {
+            let api: EditorApi | undefined
+            render(Editor, {
+                onMention: async (query: string) =>
+                    [
+                        { id: 'alice', label: 'Alice' },
+                        { id: 'bob', label: 'Bob' }
+                    ].filter((item) => item.id.startsWith(query)),
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).not.toBeNull())
+
+            api!.editor!.chain().focus().insertContent('@').run()
+            await vi.waitFor(() =>
+                expect(document.querySelectorAll('[data-mention-item]').length).toBe(2)
+            )
+            api!.editor!.commands.insertContent('bo')
+            await vi.waitFor(() =>
+                expect(document.querySelectorAll('[data-mention-item]').length).toBe(1)
+            )
+            await userEvent.keyboard('{Enter}')
+
+            await vi.waitFor(() => expect(api!.editor!.getText().trim()).toBe('@Bob'))
+        })
+    })
+
     describe('popup accessibility', () => {
         it('slash popup exposes role=option, aria-selected, and editor aria-activedescendant', async () => {
             let api: EditorApi | undefined

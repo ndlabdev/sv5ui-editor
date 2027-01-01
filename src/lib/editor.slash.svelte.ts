@@ -21,6 +21,7 @@ interface PopupHandle {
         listboxId: string
         optionIdPrefix: string
     }
+    command: (cmd: SlashCommand) => void
     cleanup: (() => void) | null
     editorDom: HTMLElement | null
     stopActiveDescendant: (() => void) | null
@@ -70,7 +71,7 @@ function buildSuggestionRender() {
                 onPick: (i: number) => {
                     const cmd = state.items[i]
                     if (!cmd) return
-                    props.command(cmd)
+                    handle?.command(cmd)
                 }
             })
 
@@ -99,6 +100,7 @@ function buildSuggestionRender() {
                 container,
                 component,
                 state,
+                command: props.command,
                 cleanup: null,
                 editorDom,
                 stopActiveDescendant
@@ -119,8 +121,13 @@ function buildSuggestionRender() {
             }
         },
 
-        onUpdate: (props: { items: SlashCommand[]; loading?: boolean }) => {
+        onUpdate: (props: {
+            items: SlashCommand[]
+            loading?: boolean
+            command: (cmd: SlashCommand) => void
+        }) => {
             if (!handle) return
+            handle.command = props.command
             handle.state.items = props.items
             handle.state.loading = props.loading === true
             handle.state.selectedIndex = 0
