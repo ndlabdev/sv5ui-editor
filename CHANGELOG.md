@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Toolbar, slash menu and dialog icons are part of the package, so they are in the server HTML and on the first paint. Before, they loaded from the Iconify API after hydration, which made them pop in and left them out offline.
+- Picking a slash command or a mention after typing part of its name removes what was typed. Before, only the `/` or `@` was removed, so `/quote` left "quote" in the text and `@bob` became "@Bob bob". ([#21](https://github.com/ndlabdev/sv5ui-editor/issues/21))
 
 ## [1.0.0-rc.3] - 2026-12-23
 

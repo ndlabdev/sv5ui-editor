@@ -16,6 +16,7 @@ interface SuggestionRef {
     popupEl: HTMLElement | null
     listEl: HTMLElement | null
     cleanup: (() => void) | null
+    command: SuggestionProps['command']
     pickItem: (index: number) => void
     editorDom: HTMLElement | null
     listboxId: string
@@ -130,13 +131,14 @@ export function buildMentionSuggestion(
                         popupEl,
                         listEl,
                         cleanup: null,
+                        command: props.command,
                         editorDom,
                         listboxId,
                         optionIdPrefix,
                         pickItem: (i: number) => {
                             const it = state?.items[i]
                             if (!it) return
-                            props.command({ ...it })
+                            state?.command({ ...it })
                         }
                     }
 
@@ -161,6 +163,7 @@ export function buildMentionSuggestion(
 
                 onUpdate: (props: SuggestionProps) => {
                     if (!state) return
+                    state.command = props.command
                     state.items = props.items as MentionItem[]
                     state.loading = props.loading === true
                     state.selectedIndex = 0
