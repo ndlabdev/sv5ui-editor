@@ -6,8 +6,9 @@ interface MarkdownWriter {
     readonly marks: unknown
     readonly options: unknown
     out: string
+    inAutolink?: boolean
     write(content: string): void
-    text(content: string): void
+    text(content: string, escape?: boolean): void
     esc(content: string): string
     ensureNewLine(): void
     closeBlock(node: ProseMirrorNode): void
@@ -20,10 +21,35 @@ type MarkdownWriterClass = new (nodes: unknown, marks: unknown, options: unknown
 interface MarkdownStorage {
     markdown: {
         serialize(state: MarkdownWriter, node: ProseMirrorNode, parent: ProseMirrorNode): void
+        parse?: { setup(reader: MarkdownReader): void }
     }
 }
 
-const escapeHtml = (text: string): string => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+interface MarkdownToken {
+    type: string
+    children: MarkdownToken[] | null
+}
+
+type ImageRule = (tokens: MarkdownToken[], index: number, ...rest: unknown[]) => string
+
+interface MarkdownReader {
+    renderer: { rules: { image?: ImageRule } }
+}
+
+export const textMarkdown: MarkdownStorage = {
+    markdown: {
+        serialize(state, node) {
+            const text = node.text ?? ''
+            if (state.inAutolink) state.text(text, false)
+            else state.text(literalText(text))
+        }
+    }
+}
+
+const literalEntities = (text: string): string => text.replace(/&(?=#?\w+;)/g, '&amp;')
+
+const literalText = (text: string): string =>
+    literalEntities(text).replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export function shownText(node: ProseMirrorNode): string {
     return String(node.type.spec.toText?.({ node }) ?? '').replace(/\s+/g, ' ')
@@ -32,7 +58,7 @@ export function shownText(node: ProseMirrorNode): string {
 export const mentionMarkdown: MarkdownStorage = {
     markdown: {
         serialize(state, node) {
-            state.text(escapeHtml(shownText(node)))
+            state.text(literalText(shownText(node)))
         }
     }
 }
@@ -54,15 +80,29 @@ export function videoMarkdown(fallbackTitle: string): MarkdownStorage {
             serialize(state, node) {
                 const { src, start, title } = node.attrs
                 const address = videoAddress(src, start)
-                if (!address) state.text(escapeHtml(title || fallbackTitle))
+                if (!address) state.text(literalText(title || fallbackTitle))
                 else if (!title) state.write(`<${address}>`)
                 else {
                     const target = address.replace(/[()]/g, '\\$&')
-                    state.write(`[${state.esc(escapeHtml(title))}](${target})`)
+                    state.write(`[${state.esc(literalText(title))}](${target})`)
                 }
                 state.closeBlock(node)
             }
         }
+    }
+}
+
+const readers = new WeakSet<MarkdownReader>()
+
+function readEscapesInAltText(reader: MarkdownReader): void {
+    const render = reader.renderer.rules.image
+    if (!render || readers.has(reader)) return
+    readers.add(reader)
+    reader.renderer.rules.image = (tokens, index, ...rest) => {
+        for (const child of tokens[index]!.children ?? []) {
+            if (child.type === 'text_special') child.type = 'text'
+        }
+        return render(tokens, index, ...rest)
     }
 }
 
@@ -71,10 +111,11 @@ export const imageMarkdown: MarkdownStorage = {
         serialize(state, node) {
             const { src, alt, title } = node.attrs
             const target = String(src ?? '').replace(/[()]/g, '\\$&')
-            const caption = title ? ` "${title.replace(/"/g, '\\"')}"` : ''
-            state.write(`![${state.esc(alt ?? '')}](${target}${caption})`)
+            const caption = title ? ` "${literalEntities(title.replace(/["\\]/g, '\\$&'))}"` : ''
+            state.write(`![${state.esc(literalText(alt ?? ''))}](${target}${caption})`)
             if (node.isBlock) state.closeBlock(node)
-        }
+        },
+        parse: { setup: readEscapesInAltText }
     }
 }
 
