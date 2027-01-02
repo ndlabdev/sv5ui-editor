@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Toolbar, slash menu and dialog icons are part of the package, so they are in the server HTML and on the first paint. Before, they loaded from the Iconify API after hydration, which made them pop in and left them out offline.
 - Picking a slash command or a mention after typing part of its name removes what was typed. Before, only the `/` or `@` was removed, so `/quote` left "quote" in the text and `@bob` became "@Bob bob". ([#21](https://github.com/ndlabdev/sv5ui-editor/issues/21))
 - Markdown output keeps the name of a mention and the address of a YouTube video. They were written as `[mention]` and `[youtube]`. A mention is now the text it shows, such as `@Bob`, and a video is a link. A mention alone in a table cell is kept too; the cell was left empty, also with `markdownAllowHtml`. ([#22](https://github.com/ndlabdev/sv5ui-editor/issues/22))
+- Markdown output keeps every table. A table without a header row, with merged cells or with several blocks in a cell was written as `[table]` and its content was lost. It is now a markdown table: an empty header row is added when there is none, merged cells are split with the content in the first one, and the blocks of a cell share one line. With `markdownAllowHtml` these tables are still written as HTML. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
+- A `|` in a table cell no longer cuts the cell when the markdown is loaded again, and an image in a cell is no longer left out. Both also happened with `markdownAllowHtml`. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
+- An image in markdown output is followed by a blank line. The next block was written on the same line, so a heading after an image came back as plain text. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
 
 ## [1.0.0-rc.3] - 2026-12-23
 

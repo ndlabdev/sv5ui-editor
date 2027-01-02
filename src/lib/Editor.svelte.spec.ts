@@ -1030,6 +1030,200 @@ describe('Editor', () => {
             expect(write(video({ src: null }))).toBe('YouTube video')
         })
 
+        type Cell = string | object[] | { attrs?: object; content: object[] }
+        const cells = (type: string, contents: Cell[]) =>
+            contents.map((cell) => {
+                if (typeof cell === 'string') return { type, content: [paragraph(text(cell))] }
+                return Array.isArray(cell) ? { type, content: cell } : { type, ...cell }
+            })
+        const row = (type: string, ...contents: Cell[]) => ({
+            type: 'tableRow',
+            content: cells(type, contents)
+        })
+        const table = (...content: object[]) => ({ type: 'table', content })
+        const header = (...contents: Cell[]) => row('tableHeader', ...contents)
+        const body = (...contents: Cell[]) => row('tableCell', ...contents)
+        const image = (attrs: object = {}) => ({
+            type: 'image',
+            attrs: { src: 'https://example.com/a.png', alt: 'Chart', ...attrs }
+        })
+        const lines = (...content: string[]) => content.join('\n')
+        const shownTable = (api: EditorApi) => {
+            const element = document.createElement('div')
+            element.innerHTML = api.editor!.getHTML()
+            return [...element.querySelectorAll('tr')].map((line) =>
+                [...line.children].map((cell) => cell.textContent)
+            )
+        }
+
+        it('writes a table with a header row as before', async () => {
+            const { write } = await markdownEditor()
+            expect(write(table(header('A', 'B'), body('1', '2')))).toBe(
+                lines('| A | B |', '| --- | --- |', '| 1 | 2 |')
+            )
+        })
+
+        it('keeps a table that has no header row', async () => {
+            const { api, read, write } = await markdownEditor()
+            const saved = write(table(body('a', 'b'), body('c', 'd')))
+            api.setValue(saved)
+            expect(shownTable(api)).toEqual([
+                ['', ''],
+                ['a', 'b'],
+                ['c', 'd']
+            ])
+            expect(read()).toBe(saved)
+        })
+
+        it('keeps the text of a table whose first column is its header', async () => {
+            const { api, write } = await markdownEditor()
+            const named = (name: string, value: string) => ({
+                type: 'tableRow',
+                content: [...cells('tableHeader', [name]), ...cells('tableCell', [value])]
+            })
+            api.setValue(write(table(named('Name', 'Bob'), named('Age', '30'))))
+            expect(shownTable(api)).toEqual([
+                ['', ''],
+                ['Name', 'Bob'],
+                ['Age', '30']
+            ])
+        })
+
+        it('keeps merged cells in their own column', async () => {
+            const { api, write } = await markdownEditor()
+            const merged = (value: string, attrs: object) => ({
+                attrs,
+                content: [paragraph(text(value))]
+            })
+            api.setValue(
+                write(
+                    table(
+                        header(merged('wide', { colspan: 2 }), 'C'),
+                        body(merged('tall', { rowspan: 2 }), 'b1', 'c1'),
+                        body('b2', 'c2')
+                    )
+                )
+            )
+            expect(shownTable(api)).toEqual([
+                ['wide', '', 'C'],
+                ['tall', 'b1', 'c1'],
+                ['', 'b2', 'c2']
+            ])
+        })
+
+        it('puts what a cell holds on one line', async () => {
+            const { api, write } = await markdownEditor()
+            const list = {
+                type: 'bulletList',
+                content: ['one', 'two'].map((item) => ({
+                    type: 'listItem',
+                    content: [paragraph(text(item))]
+                }))
+            }
+            const code = { type: 'codeBlock', content: [text('run a \\\nrun b')] }
+            const broken = paragraph(text('up'), { type: 'hardBreak' }, text('down'))
+            api.setValue(
+                write(
+                    table(
+                        header('H1', 'H2'),
+                        body([paragraph(text('first')), paragraph(text('second'))], [list]),
+                        body([code], [broken])
+                    )
+                )
+            )
+            expect(shownTable(api)).toEqual([
+                ['H1', 'H2'],
+                ['first second', 'one two'],
+                ['run a \\ run b', 'up down']
+            ])
+        })
+
+        it.each([false, true])('keeps a pipe in a table cell, html %s', async (html) => {
+            const { api, read, write } = await markdownEditor({ markdownAllowHtml: html })
+            const code = { type: 'text', text: 'x|y', marks: [{ type: 'code' }] }
+            const saved = write(
+                table(
+                    header('a|b', 'next'),
+                    body('c\\|d', [paragraph(code)]),
+                    body([paragraph(mention('Ann | Bob'))], 'end')
+                )
+            )
+            api.setValue(saved)
+            expect(shownTable(api)).toEqual([
+                ['a|b', 'next'],
+                ['c\\|d', 'x|y'],
+                ['@Ann | Bob', 'end']
+            ])
+            expect(read()).toBe(saved)
+        })
+
+        it.each([false, true])('keeps an image in a table cell, html %s', async (html) => {
+            const { api, write } = await markdownEditor({ image: true, markdownAllowHtml: html })
+            api.setValue(write(table(header('Photo', 'Name'), body([image()], 'Ann'))))
+            const element = document.createElement('div')
+            element.innerHTML = api.editor!.getHTML()
+            expect(element.querySelector('img')?.getAttribute('alt')).toBe('Chart')
+            expect(element.textContent).toContain('Ann')
+        })
+
+        it('keeps a video in a table cell as a link', async () => {
+            const { write } = await markdownEditor()
+            const src = 'https://youtu.be/dQw4w9WgXcQ'
+            expect(write(table(header('Video'), body([video({ src })])))).toBe(
+                lines('| Video |', '| --- |', `| <${src}> |`)
+            )
+        })
+
+        it('keeps a table inside a quote', async () => {
+            const { api, write } = await markdownEditor()
+            const quote = { type: 'blockquote', content: [table(body('a', 'b'))] }
+            api.setValue(write(quote, paragraph(text('After'))))
+            expect(
+                api
+                    .editor!.getJSON()
+                    .content!.map(({ type }) => type)
+                    .slice(0, 2)
+            ).toEqual(['blockquote', 'paragraph'])
+            expect(shownTable(api)).toEqual([
+                ['', ''],
+                ['a', 'b']
+            ])
+        })
+
+        it('keeps a table whole when html is allowed', async () => {
+            const { api, write } = await markdownEditor({ markdownAllowHtml: true })
+            const wide = { attrs: { colspan: 2 }, content: [paragraph(text('wide'))] }
+            api.setValue(write(table(body(wide), body('a', 'b')), paragraph(text('After'))))
+            const [restored, after] = api.editor!.getJSON().content!
+            expect(restored).toMatchObject(table(body(wide), body('a', 'b')))
+            expect(after).toMatchObject(paragraph(text('After')))
+        })
+
+        it.each([false, true])('leaves the block after an image alone, html %s', async (html) => {
+            const { api, read, write } = await markdownEditor({
+                image: true,
+                markdownAllowHtml: html
+            })
+            const heading = { type: 'heading', attrs: { level: 1 }, content: [text('Title')] }
+            const saved = write(image({ title: 'Q1 "net"' }), image(), heading)
+            expect(saved).toBe(
+                lines(
+                    '![Chart](https://example.com/a.png "Q1 \\"net\\"")',
+                    '',
+                    '![Chart](https://example.com/a.png)',
+                    '',
+                    '# Title'
+                )
+            )
+            api.setValue(saved)
+            expect(api.editor!.getJSON().content!.slice(0, 3)).toMatchObject([
+                image({ title: 'Q1 "net"' }),
+                image(),
+                heading
+            ])
+            expect(read()).toBe(saved)
+        })
+
         it('keeps mentions and videos whole when html is allowed', async () => {
             const { api, write } = await markdownEditor({ markdownAllowHtml: true })
             const src = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'

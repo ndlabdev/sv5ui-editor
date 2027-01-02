@@ -331,10 +331,14 @@ back as such when the value is loaded again:
 | ---------------------------- | -------------------------------------------------------------- |
 | Mention                      | The text it shows, such as `@Bob`. The `id` is not kept        |
 | YouTube video                | A link to the video, with the title of the video if it has one |
+| Table without a header row   | The same table under an empty header row, which markdown needs |
+| Merged table cells           | Separate cells: the first one has the content                  |
+| Blocks in a table cell       | One line of text. A list or a line break becomes spaces        |
 | Underline and text alignment | Left out                                                       |
 
-When the app has to know who was mentioned, or to show the video again, use
-`output="json"` or `output="html"`.
+When the app has to know who was mentioned, to show the video again or to keep
+merged cells, use `output="json"` or `output="html"`. With `markdownAllowHtml`,
+a table that markdown cannot hold is written as HTML and comes back unchanged.
 
 `api.getValue(format)` reads the content as HTML or JSON whatever `output` is. Markdown needs `output="markdown"`, since that is what loads the markdown extension; otherwise `getValue('markdown')` returns HTML.
 
