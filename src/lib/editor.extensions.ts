@@ -8,7 +8,13 @@ import Typography from '@tiptap/extension-typography'
 import Image from '@tiptap/extension-image'
 import Youtube from '@tiptap/extension-youtube'
 import type { MentionItem, SlashCommand } from './editor.types.js'
-import { mentionMarkdown, shownText, videoMarkdown } from './editor.markdown.js'
+import {
+    imageMarkdown,
+    mentionMarkdown,
+    shownText,
+    tableMarkdown,
+    videoMarkdown
+} from './editor.markdown.js'
 import { isSafeImageSrc } from './editor.schemas.js'
 
 export type ImageFileDropHandler = (files: File[], position?: number) => void
@@ -184,6 +190,10 @@ export const SafeImage = Image.extend({
         ]
     },
 
+    addStorage() {
+        return { ...this.parent?.(), ...imageMarkdown }
+    },
+
     onBeforeCreate() {
         this.editor.options.content = withoutUnsafeImages(this.editor.options.content)
     }
@@ -248,11 +258,15 @@ export async function loadOptionalFeature(
     }
 }
 
-function buildTableExts(): Promise<AnyExtension[]> {
+function buildTableExts(allowHtml: boolean): Promise<AnyExtension[]> {
     return loadOptionalFeature('tables', async () => {
         const { Table, TableRow, TableCell, TableHeader } = await import('@tiptap/extension-table')
         return [
-            Table.configure({
+            Table.extend({
+                addStorage() {
+                    return { ...this.parent?.(), ...tableMarkdown(allowHtml) }
+                }
+            }).configure({
                 resizable: true,
                 HTMLAttributes: { class: 'sv5ui-editor-table' }
             }),
@@ -365,7 +379,7 @@ const OPTIONAL_BUILDERS: OptionalBuilder[] = [
     (o) => (o.placeholder ? Placeholder.configure({ placeholder: o.placeholder }) : null),
     (o) => (o.image ? buildImageExt() : null),
     (o) => (o.image && o.onImageFiles ? buildImageFileExt(o.onImageFiles) : null),
-    (o) => (o.tables ? buildTableExts() : null),
+    (o) => (o.tables ? buildTableExts(o.markdownAllowHtml ?? false) : null),
     (o) => (o.youtube ? buildYoutubeExt(writesPlainMarkdown(o)) : null),
     (o) => (o.markdown ? buildMarkdownExt(o.markdownAllowHtml ?? false) : null),
     (o) =>
