@@ -1,5 +1,6 @@
 import { getHTMLFromFragment } from '@tiptap/core'
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { parseAddress } from './editor.youtube.js'
 
 interface MarkdownWriter {
     readonly nodes: unknown
@@ -64,14 +65,9 @@ export const mentionMarkdown: MarkdownStorage = {
 }
 
 export function videoAddress(src: unknown, start: unknown): string | null {
-    if (typeof src !== 'string' || src.trim() === '') return null
-    try {
-        const url = new URL(src.trim().replace(/^(?:https?:)?\/\/|^/i, 'https://'))
-        if (Number(start) > 0) url.searchParams.set('t', String(start))
-        return url.href
-    } catch {
-        return null
-    }
+    const url = parseAddress(src)
+    if (url && Number(start) > 0) url.searchParams.set('t', String(start))
+    return url?.href ?? null
 }
 
 export function videoMarkdown(fallbackTitle: string): MarkdownStorage {

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `|` in a table cell no longer cuts the cell when the markdown is loaded again, and an image in a cell is no longer left out. Both also happened with `markdownAllowHtml`. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
 - An image in markdown output is followed by a blank line. The next block was written on the same line, so a heading after an image came back as plain text. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
 - Markdown output keeps text that looks like an HTML entity: `&amp;` typed in the editor came back as `&`. The alt text of an image keeps characters such as `]` and `*`, which were dropped when the markdown was loaded again. A bare link with a `~` or `*` in its address is no longer broken by an added backslash. ([#27](https://github.com/ndlabdev/sv5ui-editor/issues/27))
+- A YouTube video starts at the time in its link, such as `?t=30` or `&t=1m30s`. The time was ignored, and `start` was ignored too for a `youtu.be` address. The time is also kept when the HTML is loaded again. ([#28](https://github.com/ndlabdev/sv5ui-editor/issues/28))
 
 ## [1.0.0-rc.3] - 2026-12-23
 
