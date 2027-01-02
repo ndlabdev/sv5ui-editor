@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Toolbar, slash menu and dialog icons are part of the package, so they are in the server HTML and on the first paint. Before, they loaded from the Iconify API after hydration, which made them pop in and left them out offline.
 - Picking a slash command or a mention after typing part of its name removes what was typed. Before, only the `/` or `@` was removed, so `/quote` left "quote" in the text and `@bob` became "@Bob bob". ([#21](https://github.com/ndlabdev/sv5ui-editor/issues/21))
+- Markdown output keeps the name of a mention and the address of a YouTube video. They were written as `[mention]` and `[youtube]`. A mention is now the text it shows, such as `@Bob`, and a video is a link. A mention alone in a table cell is kept too; the cell was left empty, also with `markdownAllowHtml`. ([#22](https://github.com/ndlabdev/sv5ui-editor/issues/22))
 
 ## [1.0.0-rc.3] - 2026-12-23
 

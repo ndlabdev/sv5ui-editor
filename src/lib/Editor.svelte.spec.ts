@@ -914,6 +914,131 @@ describe('Editor', () => {
             const md = api!.getValue() as string
             expect(md).toContain('# Hello')
         })
+
+        const text = (value: string) => ({ type: 'text', text: value })
+        const paragraph = (...content: object[]) => ({ type: 'paragraph', content })
+        const mention = (label: string | null, id = 'u1') => ({
+            type: 'mention',
+            attrs: { id, label, mentionSuggestionChar: '@' }
+        })
+        const video = (attrs: Record<string, unknown>) => ({ type: 'youtube', attrs })
+
+        async function markdownEditor(props: Record<string, unknown> = {}) {
+            let api: EditorApi | undefined
+            render(Editor, {
+                output: 'markdown' as const,
+                tables: true,
+                youtube: true,
+                onMention: async () => [],
+                ...props,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).toBeTruthy())
+            const read = () => (api!.getValue() as string).trim()
+            const write = (...content: object[]) => {
+                api!.editor!.commands.setContent({ type: 'doc', content })
+                return read()
+            }
+            return { api: api!, read, write }
+        }
+
+        it('writes a mention as the text it shows', async () => {
+            const { write } = await markdownEditor()
+            expect(write(paragraph(text('Hi '), mention('Bob'), text(', hello')))).toBe(
+                'Hi @Bob, hello'
+            )
+            expect(write(paragraph(mention(null, 'u7')))).toBe('@u7')
+        })
+
+        it('writes a mention with the trigger of the editor', async () => {
+            const { write } = await markdownEditor({ mentionTrigger: '#' })
+            expect(write(paragraph(mention('docs')))).toBe('#docs')
+        })
+
+        it('reads a mention back as the same text, whatever its name holds', async () => {
+            const { api, read, write } = await markdownEditor()
+            const names = ['a_b*c*', '[x](y)', '<b>bold</b>', '`code`', '**Ann**']
+            for (const name of names) {
+                const saved = write(paragraph(mention(name)))
+                api.setValue(saved)
+                expect(api.editor!.getText()).toBe(`@${name}`)
+                expect(read()).toBe(saved)
+            }
+        })
+
+        it.each([
+            [false, 'Ann | Bob'],
+            [true, 'Ann']
+        ])(
+            'keeps a mention that is alone in a table cell, html %s',
+            async (markdownAllowHtml, name) => {
+                const { api, write } = await markdownEditor({ markdownAllowHtml })
+                const row = (type: string, ...content: object[]) => ({
+                    type: 'tableRow',
+                    content: [{ type, content: [paragraph(...content)] }]
+                })
+                const saved = write({
+                    type: 'table',
+                    content: [row('tableHeader', text('Owner')), row('tableCell', mention(name))]
+                })
+                api.setValue(saved)
+                expect(api.editor!.getText()).toContain(`@${name}`)
+            }
+        )
+
+        it('writes a video as a link to its address', async () => {
+            const { write } = await markdownEditor()
+            const src = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=a_b_c'
+            expect(write(paragraph(text('Before')), video({ src }), paragraph(text('After')))).toBe(
+                `Before\n\n<${src}>\n\nAfter`
+            )
+            expect(write(video({ src, title: 'Demo [part 1]' }))).toBe(
+                `[Demo \\[part 1\\]](${src})`
+            )
+            expect(write(video({ src: 'https://youtu.be/dQw4w9WgXcQ', start: 42 }))).toBe(
+                '<https://youtu.be/dQw4w9WgXcQ?t=42>'
+            )
+            expect(write(video({ src: 'youtube.com/watch?v=dQw4w9WgXcQ' }))).toBe(
+                '<https://youtube.com/watch?v=dQw4w9WgXcQ>'
+            )
+        })
+
+        it('reads the address of a video back as a link', async () => {
+            const { api, read, write } = await markdownEditor()
+            const src = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=a_b_c'
+            for (const title of [null, 'Demo *one*']) {
+                const saved = write(video({ src, title }))
+                api.setValue(saved)
+                const [linked] = api.editor!.getJSON().content![0]!.content as {
+                    text: string
+                    marks: { type: string; attrs: { href: string } }[]
+                }[]
+                expect(linked!.text).toBe(title ?? src)
+                expect(linked!.marks[0]).toMatchObject({ type: 'link', attrs: { href: src } })
+                expect(read()).toBe(saved)
+            }
+        })
+
+        it('writes no link for a video address a browser could run', async () => {
+            const { write } = await markdownEditor()
+            expect(write(video({ src: 'javascript:alert(1)', title: 'Demo' }))).toBe('Demo')
+            expect(write(video({ src: null }))).toBe('YouTube video')
+        })
+
+        it('keeps mentions and videos whole when html is allowed', async () => {
+            const { api, write } = await markdownEditor({ markdownAllowHtml: true })
+            const src = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+            api.setValue(write(paragraph(mention('Bob')), video({ src, title: 'Demo' })))
+            expect(api.editor!.getJSON().content!.slice(0, 2)).toMatchObject([
+                paragraph(mention('Bob')),
+                video({ src, title: 'Demo' })
+            ])
+        })
     })
 
     // ==================== PHASE 2: FORM INTEGRATION ====================

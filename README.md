@@ -323,6 +323,19 @@ documents.
 
 Markdown needs `tiptap-markdown`: run `npx @sv5ui/editor add markdown`.
 
+Markdown has no syntax for some of what the editor holds, so without
+`markdownAllowHtml` that part is written as the closest plain markdown and comes
+back as such when the value is loaded again:
+
+| In the editor                | In the markdown                                                |
+| ---------------------------- | -------------------------------------------------------------- |
+| Mention                      | The text it shows, such as `@Bob`. The `id` is not kept        |
+| YouTube video                | A link to the video, with the title of the video if it has one |
+| Underline and text alignment | Left out                                                       |
+
+When the app has to know who was mentioned, or to show the video again, use
+`output="json"` or `output="html"`.
+
 `api.getValue(format)` reads the content as HTML or JSON whatever `output` is. Markdown needs `output="markdown"`, since that is what loads the markdown extension; otherwise `getValue('markdown')` returns HTML.
 
 > [!IMPORTANT]

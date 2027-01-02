@@ -8,6 +8,7 @@ import Typography from '@tiptap/extension-typography'
 import Image from '@tiptap/extension-image'
 import Youtube from '@tiptap/extension-youtube'
 import type { MentionItem, SlashCommand } from './editor.types.js'
+import { mentionMarkdown, shownText, videoMarkdown } from './editor.markdown.js'
 import { isSafeImageSrc } from './editor.schemas.js'
 
 export type ImageFileDropHandler = (files: File[], position?: number) => void
@@ -198,13 +199,22 @@ function buildImageExt(): AnyExtension {
 
 async function buildMentionExt(
     onQuery: (query: string) => Promise<MentionItem[]>,
-    trigger: string
+    trigger: string,
+    asText: boolean
 ): Promise<AnyExtension> {
     const [{ default: Mention }, { buildMentionSuggestion }] = await Promise.all([
         import('@tiptap/extension-mention'),
         import('./editor.suggestion.js')
     ])
-    return Mention.configure({
+    return Mention.extend({
+        addStorage() {
+            return { ...this.parent?.(), ...(asText ? mentionMarkdown : {}) }
+        },
+
+        extendNodeSchema(extension) {
+            return extension.name === this.name ? { leafText: shownText } : {}
+        }
+    }).configure({
         HTMLAttributes: { class: 'sv5ui-editor-mention' },
         suggestion: { char: trigger, ...buildMentionSuggestion({ onQuery }) }
     })
@@ -333,8 +343,12 @@ const AccessibleYoutube = Youtube.extend({
     })
 })
 
-function buildYoutubeExt(): AnyExtension {
-    return AccessibleYoutube.configure({
+function buildYoutubeExt(asText: boolean): AnyExtension {
+    return AccessibleYoutube.extend({
+        addStorage() {
+            return { ...this.parent?.(), ...(asText ? videoMarkdown(YOUTUBE_FALLBACK_TITLE) : {}) }
+        }
+    }).configure({
         controls: true,
         nocookie: true,
         HTMLAttributes: { class: 'sv5ui-editor-youtube' }
@@ -344,14 +358,20 @@ function buildYoutubeExt(): AnyExtension {
 type OptionalBuilderResult = AnyExtension | AnyExtension[] | Promise<AnyExtension | AnyExtension[]>
 type OptionalBuilder = (o: BuildExtensionsOptions) => OptionalBuilderResult | null
 
+const writesPlainMarkdown = (o: BuildExtensionsOptions): boolean =>
+    Boolean(o.markdown && !o.markdownAllowHtml)
+
 const OPTIONAL_BUILDERS: OptionalBuilder[] = [
     (o) => (o.placeholder ? Placeholder.configure({ placeholder: o.placeholder }) : null),
     (o) => (o.image ? buildImageExt() : null),
     (o) => (o.image && o.onImageFiles ? buildImageFileExt(o.onImageFiles) : null),
     (o) => (o.tables ? buildTableExts() : null),
-    (o) => (o.youtube ? buildYoutubeExt() : null),
+    (o) => (o.youtube ? buildYoutubeExt(writesPlainMarkdown(o)) : null),
     (o) => (o.markdown ? buildMarkdownExt(o.markdownAllowHtml ?? false) : null),
-    (o) => (o.onMention ? buildMentionExt(o.onMention, o.mentionTrigger ?? '@') : null),
+    (o) =>
+        o.onMention
+            ? buildMentionExt(o.onMention, o.mentionTrigger ?? '@', writesPlainMarkdown(o))
+            : null,
     (o) =>
         o.slashCommands && o.slashCommands.length > 0
             ? buildSlashExt(o.slashCommands, o.slashTrigger ?? '/')
