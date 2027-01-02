@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Markdown output keeps every table. A table without a header row, with merged cells or with several blocks in a cell was written as `[table]` and its content was lost. It is now a markdown table: an empty header row is added when there is none, merged cells are split with the content in the first one, and the blocks of a cell share one line. With `markdownAllowHtml` these tables are still written as HTML. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
 - A `|` in a table cell no longer cuts the cell when the markdown is loaded again, and an image in a cell is no longer left out. Both also happened with `markdownAllowHtml`. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
 - An image in markdown output is followed by a blank line. The next block was written on the same line, so a heading after an image came back as plain text. ([#25](https://github.com/ndlabdev/sv5ui-editor/issues/25))
+- Markdown output keeps text that looks like an HTML entity: `&amp;` typed in the editor came back as `&`. The alt text of an image keeps characters such as `]` and `*`, which were dropped when the markdown was loaded again. A bare link with a `~` or `*` in its address is no longer broken by an added backslash. ([#27](https://github.com/ndlabdev/sv5ui-editor/issues/27))
 
 ## [1.0.0-rc.3] - 2026-12-23
 

@@ -13,6 +13,7 @@ import {
     mentionMarkdown,
     shownText,
     tableMarkdown,
+    textMarkdown,
     videoMarkdown
 } from './editor.markdown.js'
 import { isSafeImageSrc } from './editor.schemas.js'
@@ -92,15 +93,27 @@ interface BuildExtensionsOptions {
     extra?: AnyExtension[]
 }
 
+const MarkdownStarterKit = StarterKit.extend({
+    addExtensions() {
+        return (this.parent?.() ?? []).map((extension) =>
+            extension.name === 'text'
+                ? extension.extend({ addStorage: () => ({ ...textMarkdown }) })
+                : extension
+        )
+    }
+})
+
 function buildCore(options: BuildExtensionsOptions): AnyExtension[] {
     const {
         headingLevels = [1, 2, 3],
         autolink = true,
         linkOpenInNewTab = true,
-        maxLength
+        maxLength,
+        markdown
     } = options
+    const Kit = markdown ? MarkdownStarterKit : StarterKit
     return [
-        StarterKit.configure({
+        Kit.configure({
             heading: { levels: headingLevels },
             link: {
                 autolink,

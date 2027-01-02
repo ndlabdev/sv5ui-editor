@@ -1224,6 +1224,64 @@ describe('Editor', () => {
             expect(read()).toBe(saved)
         })
 
+        it.each([false, true])('keeps text that looks like an entity, html %s', async (html) => {
+            const { api, read, write } = await markdownEditor({ markdownAllowHtml: html })
+            const code = { type: 'text', text: '&amp; <b>', marks: [{ type: 'code' }] }
+            const blocks = [
+                paragraph(text('R&amp;D &copy; &#38; &#x26; &lt;b&gt;')),
+                paragraph(code),
+                table(header('a &amp; b'), body('c &lt; d'))
+            ]
+            const saved = write(...blocks)
+            api.setValue(saved)
+            expect(api.editor!.getJSON().content!.slice(0, 3)).toMatchObject(blocks)
+            expect(read()).toBe(saved)
+        })
+
+        it('leaves an ampersand that is not part of an entity alone', async () => {
+            const { write } = await markdownEditor()
+            expect(write(paragraph(text('R&D & co, AT&T; a&b=1')))).toBe(
+                'R&D & co, AT&amp;T; a&b=1'
+            )
+        })
+
+        it('keeps an entity in the name of a mention and the title of a video', async () => {
+            const { api, write } = await markdownEditor()
+            const src = 'https://youtu.be/dQw4w9WgXcQ'
+            api.setValue(write(paragraph(mention('R&amp;D')), video({ src, title: '&copy; me' })))
+            expect(api.editor!.getText()).toContain('@R&amp;D')
+            expect(api.editor!.getText()).toContain('&copy; me')
+        })
+
+        it.each(['https://example.com/~bob', 'https://example.com/?a=1&lt;=2'])(
+            'keeps the bare link %s',
+            async (href) => {
+                const { api, read, write } = await markdownEditor()
+                const link = {
+                    type: 'text',
+                    text: href,
+                    marks: [{ type: 'link', attrs: { href } }]
+                }
+                const saved = write(paragraph(link))
+                expect(saved).toBe(`<${href}>`)
+                api.setValue(saved)
+                expect(api.editor!.getText()).toBe(href)
+                expect(read()).toBe(saved)
+            }
+        )
+
+        it.each([false, true])('keeps the words of an image, html %s', async (html) => {
+            const { api, read, write } = await markdownEditor({
+                image: true,
+                markdownAllowHtml: html
+            })
+            const words = { alt: 'a]b*c_ \\ &amp; <i> [x](y)', title: '&copy; "me" \\ <i>' }
+            const saved = write(image(words))
+            api.setValue(saved)
+            expect(api.editor!.getJSON().content![0]).toMatchObject(image(words))
+            expect(read()).toBe(saved)
+        })
+
         it('keeps mentions and videos whole when html is allowed', async () => {
             const { api, write } = await markdownEditor({ markdownAllowHtml: true })
             const src = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
