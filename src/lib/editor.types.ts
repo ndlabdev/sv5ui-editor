@@ -318,6 +318,8 @@ export interface EditorProps extends Omit<
      * `'markdown'` needs `tiptap-markdown` in the app: run
      * `npx @sv5ui/editor add markdown`. Without it the editor logs that
      * command and stays read-only, so it never writes HTML into `value`.
+     * Mentions are written as the text they show and YouTube videos as links,
+     * unless `markdownAllowHtml` is set.
      * @default 'html'
      */
     output?: EditorOutput
