@@ -1592,6 +1592,81 @@ describe('Editor', () => {
             )
             expect(hasExt).toBe(true)
         })
+
+        const videoEditor = async (props: Record<string, unknown> = {}) => {
+            let api: EditorApi | undefined
+            render(Editor, {
+                youtube: true,
+                ...props,
+                get api() {
+                    return api
+                },
+                set api(v: EditorApi | undefined) {
+                    api = v
+                }
+            })
+            await vi.waitFor(() => expect(api?.editor).toBeTruthy())
+            return api!
+        }
+        const embedded = (api: EditorApi) => {
+            const html = api.editor!.getHTML()
+            const page = new DOMParser().parseFromString(html, 'text/html')
+            return page.querySelector('iframe')!.getAttribute('src')!
+        }
+        const startOf = (api: EditorApi) => new URL(embedded(api)).searchParams.get('start')
+
+        it.each([
+            ['https://youtu.be/dQw4w9WgXcQ?t=30', undefined, '30'],
+            ['https://youtu.be/dQw4w9WgXcQ?si=abc&t=30', undefined, '30'],
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30', undefined, '30'],
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90s', undefined, '90'],
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s', undefined, '90'],
+            ['https://www.youtube.com/live/dQw4w9WgXcQ?t=1h2m3s', undefined, '3723'],
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=30', undefined, '30'],
+            ['youtu.be/dQw4w9WgXcQ?t=30', undefined, '30'],
+            ['https://youtu.be/dQw4w9WgXcQ', 30, '30'],
+            ['https://youtu.be/dQw4w9WgXcQ?t=30', 45, '45'],
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 30, '30'],
+            ['https://www.youtube.com/embed/dQw4w9WgXcQ', 30, '30'],
+            ['https://www.youtube.com/embed/dQw4w9WgXcQ?start=30', undefined, '30']
+        ])('starts %s with start %s at %s seconds', async (src, start, seconds) => {
+            const api = await videoEditor()
+            api.editor!.commands.setYoutubeVideo({ src, start })
+            expect(startOf(api)).toBe(seconds)
+            expect(new URL(embedded(api)).searchParams.has('t')).toBe(false)
+            expect(new URL(embedded(api)).pathname).toBe('/embed/dQw4w9WgXcQ')
+
+            api.setValue(api.editor!.getHTML())
+            expect(api.editor!.getJSON().content![0].attrs!.start).toBe(Number(seconds))
+            expect(startOf(api)).toBe(seconds)
+        })
+
+        it.each([
+            'https://youtu.be/dQw4w9WgXcQ',
+            'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=soon',
+            'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=0'
+        ])('starts %s at the beginning', async (src) => {
+            const api = await videoEditor()
+            api.editor!.commands.setYoutubeVideo({ src })
+            expect(startOf(api)).toBeNull()
+        })
+
+        it('keeps the start time in markdown that allows html', async () => {
+            const api = await videoEditor({
+                output: 'markdown',
+                markdownAllowHtml: true
+            })
+            api.editor!.commands.setYoutubeVideo({ src: 'https://youtu.be/dQw4w9WgXcQ?t=30' })
+            api.setValue(api.getValue() as string)
+            expect(startOf(api)).toBe('30')
+        })
+
+        it('reads the time of a video that was saved without a start', async () => {
+            const saved =
+                '<div data-youtube-video=""><iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?t=30"></iframe></div>'
+            const api = await videoEditor({ value: saved })
+            expect(startOf(api)).toBe('30')
+        })
     })
 
     // ==================== PHASE 3: DRAG HANDLE ====================

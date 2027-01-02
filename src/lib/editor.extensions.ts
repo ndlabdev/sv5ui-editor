@@ -16,6 +16,7 @@ import {
     videoMarkdown
 } from './editor.markdown.js'
 import { isSafeImageSrc } from './editor.schemas.js'
+import { embedFrom, startInAddress } from './editor.youtube.js'
 
 export type ImageFileDropHandler = (files: File[], position?: number) => void
 
@@ -326,6 +327,10 @@ const AccessibleYoutube = Youtube.extend({
     addAttributes() {
         return {
             ...this.parent?.(),
+            start: {
+                default: 0,
+                parseHTML: (element) => startInAddress(element.getAttribute('src'))
+            },
             title: {
                 default: null,
                 parseHTML: (element) => element.getAttribute('title') || null
@@ -344,6 +349,10 @@ const AccessibleYoutube = Youtube.extend({
         for (const name of YOUTUBE_IFRAME_ATTRIBUTES) {
             const value = rendered[name]
             if (value !== null && value !== undefined && value !== '') iframe[name] = String(value)
+        }
+        if (iframe.src) {
+            const { src, start } = props.node.attrs
+            iframe.src = embedFrom(iframe.src, Number(start) || startInAddress(src))
         }
         iframe.title = (props.node.attrs.title as string | null) || YOUTUBE_FALLBACK_TITLE
         if (this.options.allowFullscreen) iframe.allowfullscreen = ''
